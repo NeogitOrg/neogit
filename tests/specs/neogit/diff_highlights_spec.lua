@@ -115,3 +115,61 @@ describe("word_diff_spans", function()
     eq(1.0, distance)
   end)
 end)
+
+describe("apply", function()
+  local Buffer = require("neogit.lib.buffer")
+  local ts = vim.treesitter.language
+  require("neogit.config").values.treesitter_diff_highlight = true
+
+  -- The PHP parsers don't come with Neovim, so these tests only run where they're installed
+  local it_php = (pcall(ts.inspect, "php") and pcall(ts.inspect, "php_only")) and it or pending
+
+  --- The syntax highlight groups apply() puts on a hunk from filepath
+  local function highlights(filepath, hunk)
+    local buffer = Buffer:new(vim.api.nvim_create_buf(false, true))
+    vim.api.nvim_buf_set_lines(buffer.handle, 0, -1, false, hunk)
+    diff.apply(buffer, { { first_line = 0, last_line = #hunk, filepath = filepath } })
+
+    local groups = {}
+    local ns = buffer:get_namespace_id("NeogitDiffHighlight")
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buffer.handle, ns, 0, -1, { details = true })) do
+      groups[mark[4].hl_group] = true
+    end
+    vim.api.nvim_buf_delete(buffer.handle, { force = true })
+    return groups
+  end
+
+  it_php("highlights a PHP hunk from the middle of a file as PHP", function()
+    local groups = highlights("app/User.php", {
+      "     public function name(): string",
+      "     {",
+      "-        return $name;",
+      "+        return $this->name;",
+      "     }",
+    })
+    assert.is_true(groups["@keyword.return"])
+    assert.is_true(groups["@variable.builtin"])
+  end)
+
+  it_php("highlights a PHP hunk that closes PHP as PHP", function()
+    local groups = highlights("views/list.php", {
+      "     foreach ($items as $item) {",
+      "-        echo $item;",
+      "+        echo $item->name;",
+      "     } ?>",
+      " </ul>",
+    })
+    assert.is_true(groups["@variable.member"])
+  end)
+
+  it_php("doesn't highlight the HTML in a PHP template hunk as PHP", function()
+    local groups = highlights("views/list.php", {
+      " <ul>",
+      "-  <li><?= $item ?></li>",
+      '+  <li class="item"><?= $item ?></li>',
+      " </ul>",
+    })
+    assert.is_nil(groups["@operator"])
+    assert.is_true(groups["@variable"])
+  end)
+end)
