@@ -17,6 +17,18 @@ local a = require("neogit.lib.async")
 local filter_map = util.filter_map
 local build_reverse_lookup = util.build_reverse_lookup
 
+local keypad_prefixes = {
+  ["-"] = "<kMinus>",
+  ["="] = "<kEqual>",
+  ["+"] = "<kPlus>",
+}
+
+local keypad_keys = {
+  ["<kMinus>"] = "-",
+  ["<kEqual>"] = "=",
+  ["<kPlus>"] = "+",
+}
+
 local ui = require("neogit.lib.popup.ui")
 
 ---@class PopupState
@@ -324,11 +336,18 @@ function M:mappings()
   end
 
   for prefix, _ in pairs(arg_prefixes) do
-    mappings.n[prefix] = function()
-      local c = vim.fn.getcharstr()
+    local handler = function()
+      local c = vim.fn.keytrans(vim.fn.getcharstr())
+      c = keypad_keys[c] or c
+
       if mappings.n[prefix .. c] then
         mappings.n[prefix .. c]()
       end
+    end
+
+    mappings.n[prefix] = handler
+    if keypad_prefixes[prefix] then
+      mappings.n[keypad_prefixes[prefix]] = handler
     end
   end
 
