@@ -33,8 +33,14 @@ These reside inside [`./lua/neogit/popups/`], and are split into `init.lua` and 
 keybindings, and the git commands to execute, likewise intended to get an overview of the options and keybindings for
 the popup in `init.lua` without concerning yourself with the git commands and parsing in `actions.lua`.
 
-To access your new popup through a keybinding, add it to the table in [`./lua/neogit/popups/init.lua`] inside
-`mappings_table`. This will enable you to access the popup through both the status buffer and help popup.
+To access your new popup through a keybinding:
+
+- In [`./lua/neogit/config.lua`], add a `"<Name>Popup"` entry to the `NeogitConfigMappingsPopup` alias and its default
+  key to `mappings.popup`.
+- In each view that should open it, map `popups.mapping_for("<Name>Popup")` to `popups.open("<name>", ...)`. The status
+  buffer maps it to an action (`self:_action(...)`) defined in [`./lua/neogit/buffers/status/actions.lua`].
+- Add a row to [`./lua/neogit/popups/help/actions.lua`], so that the help popup lists it.
+- Document the default key in `README.md` and `doc/neogit.txt`.
 
 ## Getting Started
 
