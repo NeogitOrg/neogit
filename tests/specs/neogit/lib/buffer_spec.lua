@@ -143,3 +143,39 @@ describe("Buffer.from_name", function()
     eq(second.handle, from_name_in(second_dir, "NeogitFromNameTest").handle)
   end)
 end)
+
+describe("buffer filetype and window options", function()
+  local original_rtp
+  local temp_dir
+  local handles = {}
+
+  before_each(function()
+    original_rtp = vim.o.runtimepath
+    temp_dir = vim.fn.tempname()
+  end)
+
+  after_each(function()
+    vim.o.runtimepath = original_rtp
+    for _, handle in ipairs(handles) do
+      if vim.api.nvim_buf_is_valid(handle) then
+        vim.api.nvim_buf_delete(handle, { force = true })
+      end
+    end
+    handles = {}
+    vim.fn.delete(temp_dir, "rf")
+  end)
+
+  it("lets ftplugin override default wrap without changing unmodified filetypes", function()
+    vim.fn.mkdir(temp_dir .. "/after/ftplugin", "p")
+    vim.fn.writefile({ "vim.opt_local.wrap = true" }, temp_dir .. "/after/ftplugin/gitcommit.lua")
+    vim.opt.runtimepath:append(temp_dir .. "/after")
+
+    local commit_buf = Buffer.create { name = "NeogitCommitWrapTest", filetype = "gitcommit" }
+    table.insert(handles, commit_buf.handle)
+    eq(true, commit_buf:get_window_option("wrap"))
+
+    local status_buf = Buffer.create { name = "NeogitWrapDefaultTest", filetype = "NeogitStatus" }
+    table.insert(handles, status_buf.handle)
+    eq(false, status_buf:get_window_option("wrap"))
+  end)
+end)
