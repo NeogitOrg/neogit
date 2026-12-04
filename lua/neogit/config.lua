@@ -375,6 +375,7 @@ end
 ---@field initial_branch_name? string Default for new branch name prompts
 ---@field initial_branch_rename? string Default for rename branch prompt. If not set, the current branch name is used
 ---@field kind? WindowKind The default type of window neogit should open in
+---@field exit_if_last_buf? boolean
 ---@field floating? NeogitConfigFloating The floating window style
 ---@field disable_line_numbers? boolean Whether to disable line numbers
 ---@field disable_relative_line_numbers? boolean Whether to disable line numbers
@@ -468,6 +469,7 @@ function M.get_default_values()
     sort_branches = "-committerdate",
     commit_order = "topo",
     kind = "tab",
+    exit_if_last_buf = false,
     floating = {
       relative = "editor",
       width = 0.8,
