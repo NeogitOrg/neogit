@@ -52,9 +52,10 @@ end
 
 function M.in_prepared_repo(cb)
   return function()
-    M.prepare_repository()
+    local dir = M.prepare_repository()
     require("neogit").setup {}
     vim.cmd("Neogit")
+    cb(dir)
   end
 end
 
