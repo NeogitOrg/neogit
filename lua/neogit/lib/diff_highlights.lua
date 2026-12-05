@@ -133,6 +133,13 @@ function M.word_diff_spans(old, new)
   return old_spans, new_spans, changed / total_tokens
 end
 
+--- Whether the first PHP tag in a hunk opens PHP (`<?php`, `<?=`) rather than closing it (`?>`)
+local function opens_php_first(source)
+  local open = source:find("<?", 1, true)
+  local close = source:find("?>", 1, true)
+  return open ~= nil and (close == nil or open < close)
+end
+
 --- Apply treesitter syntax and word-level inline diff highlights to diff regions in a buffer.
 ---@param buf table Buffer instance
 ---@param regions table List of regions with first_line, last_line, filepath
@@ -175,9 +182,19 @@ function M.apply(buf, regions)
         do
           local ft = vim.filetype.match { filename = region.filepath:match("-> (.+)$") or region.filepath }
           local lang = ft and vim.treesitter.language.get_lang(ft)
+          local source = table.concat(stripped, "\n")
+
+          -- A hunk rarely has its file's opening `<?php` tag, and the `php` parser reads everything
+          -- before that tag as HTML. So parse PHP as `php_only`, unless the hunk's first PHP tag opens PHP.
+          if
+            lang == "php"
+            and not opens_php_first(source)
+            and pcall(vim.treesitter.language.inspect, "php_only")
+          then
+            lang = "php_only"
+          end
 
           if lang and pcall(vim.treesitter.language.inspect, lang) then
-            local source = table.concat(stripped, "\n")
             local ts_parser = vim.treesitter.get_string_parser(source, lang)
             ts_parser:parse()
             ts_parser:for_each_tree(function(tree, ltree)
