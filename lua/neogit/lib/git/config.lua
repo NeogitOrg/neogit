@@ -102,20 +102,22 @@ end
 ---@return ConfigEntry
 function M.get(key)
   -- Unscoped lookup, so system config, `git -c` and includes apply exactly as git resolves them
-  local result = git.cli.config.show_scope.get(key).call({ ignore_error = true }).stdout[1]
+  local result = git.cli.config.show_scope.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
   local scope, value = (result or ""):match("^(%w+)\t(.*)$")
   return ConfigEntry.new(key, value, scope or "local")
 end
 
 ---@return ConfigEntry
 function M.get_global(key)
-  local result = git.cli.config.global.includes.get(key).call({ ignore_error = true }).stdout[1]
+  local result =
+    git.cli.config.global.includes.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
   return ConfigEntry.new(key, result, "global")
 end
 
 ---@return ConfigEntry
 function M.get_local(key)
-  local result = git.cli.config._local.includes.get(key).call({ ignore_error = true }).stdout[1]
+  local result =
+    git.cli.config._local.includes.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
   return ConfigEntry.new(key, result, "local")
 end
 
@@ -134,7 +136,7 @@ end
 ---@param key string
 ---@return string[]
 function M.get_all_values(key)
-  return git.cli.config.get_all(key).call({ ignore_error = true }).stdout
+  return git.cli.config.get_all(key).call({ hidden = true, ignore_error = true }).stdout
 end
 
 function M.set(key, value)

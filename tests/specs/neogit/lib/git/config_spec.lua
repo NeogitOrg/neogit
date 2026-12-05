@@ -87,4 +87,18 @@ describe("lib.git.config", function()
   it("returns an unset entry for missing keys", function()
     assert.True(git.config.get("neogit.doesNotExist"):is_unset())
   end)
+
+  it("runs read-only config lookups as hidden commands", function()
+    local before = #git.cli.history
+
+    git.config.get("pull.rebase")
+    git.config.get_global("pull.rebase")
+    git.config.get_local("pull.rebase")
+    git.config.get_all_values("pull.rebase")
+
+    assert.are.same(before + 4, #git.cli.history)
+    for i = before + 1, #git.cli.history do
+      assert.True(git.cli.history[i].hidden)
+    end
+  end)
 end)
