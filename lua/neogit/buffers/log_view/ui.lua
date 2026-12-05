@@ -17,11 +17,19 @@ local M = {}
 function M.View(commits, remotes, args)
   args.details = true
 
+  local graph_padding = 0
+  for _, commit in ipairs(commits) do
+    if commit.abbreviated_commit then
+      graph_padding = #commit.abbreviated_commit + 1
+      break
+    end
+  end
+
   local graph = util.filter_map(commits, function(commit)
     if commit.oid then
       return Commit(commit, remotes, args)
     elseif args.graph then
-      return Graph(commit, #commits[1].abbreviated_commit + 1)
+      return Graph(commit, graph_padding)
     end
   end)
 
