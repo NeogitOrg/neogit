@@ -416,7 +416,7 @@ function M.get_default_values()
     disable_hint = false,
     disable_context_highlighting = false,
     disable_signs = false,
-    treesitter_diff_highlight = false,
+    treesitter_diff_highlight = true,
     word_diff_highlight = true,
     prompt_force_push = true,
     prompt_amend_commit = true,
