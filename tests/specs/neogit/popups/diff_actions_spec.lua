@@ -48,11 +48,11 @@ describe("diff popup actions", function()
       }
     end
 
-    diff_actions.range({
+    diff_actions.range {
       get_env = function()
         return nil
       end,
-    })
+    }
 
     assert.is_true(vim.tbl_contains(options, "feature"))
   end)
