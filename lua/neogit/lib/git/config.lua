@@ -1,5 +1,4 @@
 local git = require("neogit.lib.git")
-local logger = require("neogit.logger")
 
 ---@class NeogitGitConfig
 local M = {}
@@ -7,7 +6,7 @@ local M = {}
 ---@class ConfigEntry
 ---@field value string
 ---@field name string
----@field scope string Global/System/Local
+---@field scope string Scope reported by `git config --show-scope`, e.g. local/global/system/command
 local ConfigEntry = {}
 ConfigEntry.__index = ConfigEntry
 
@@ -74,23 +73,15 @@ function ConfigEntry:refresh()
     self.value = M.get_local(self.name).value
   elseif self.scope == "global" then
     self.value = M.get_global(self.name).value
+  else
+    self.value = M.get(self.name).value
   end
 
   return self
 end
 
----@type table<string, ConfigEntry>
-local config_cache = {}
-local cache_key = nil
-
-local function make_cache_key()
-  local stat = vim.uv.fs_stat(git.repo:git_path("config"):absolute())
-  if stat then
-    return stat.mtime.sec
-  end
-end
-
-local function build_config()
+---@return table<string, ConfigEntry>
+local function config()
   local result = {}
 
   local out = vim.split(
@@ -108,36 +99,26 @@ local function build_config()
   return result
 end
 
-local function config()
-  if not cache_key or cache_key ~= make_cache_key() then
-    logger.debug("[Config] Rebuilding git config_cache")
-    cache_key = make_cache_key()
-    config_cache = build_config()
-  end
-
-  return config_cache
-end
-
 ---@return ConfigEntry
 function M.get(key)
-  if M.get_local(key):is_set() then
-    return M.get_local(key)
-  elseif M.get_global(key):is_set() then
-    return M.get_global(key)
-  else
-    return ConfigEntry.new(key, "", "local")
-  end
+  -- Unscoped lookup, so system config, `git -c` and includes apply exactly as git resolves them
+  local result = git.cli.config.show_scope.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
+  local scope, value = (result or ""):match("^(%w+)\t(.*)$")
+  return ConfigEntry.new(key, value, scope or "local")
 end
 
 ---@return ConfigEntry
 function M.get_global(key)
-  local result = git.cli.config.get(key).call({ ignore_error = true }).stdout[1]
+  local result =
+    git.cli.config.global.includes.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
   return ConfigEntry.new(key, result, "global")
 end
 
 ---@return ConfigEntry
 function M.get_local(key)
-  return config()[key:lower()] or ConfigEntry.new(key, "", "local")
+  local result =
+    git.cli.config._local.includes.get(key).call({ hidden = true, ignore_error = true }).stdout[1]
+  return ConfigEntry.new(key, result, "local")
 end
 
 function M.get_matching(pattern)
@@ -155,12 +136,10 @@ end
 ---@param key string
 ---@return string[]
 function M.get_all_values(key)
-  return git.cli.config.get_all(key).call({ ignore_error = true }).stdout
+  return git.cli.config.get_all(key).call({ hidden = true, ignore_error = true }).stdout
 end
 
 function M.set(key, value)
-  cache_key = nil
-
   if not value or value == "" then
     M.unset(key)
   else
@@ -174,7 +153,6 @@ function M.unset(key)
     return
   end
 
-  cache_key = nil
   git.cli.config.unset(key).call { ignore_error = true }
 end
 

@@ -47,7 +47,7 @@ end
 
 ---@return boolean
 function M.is_open()
-  return (M.instance and M.instance.buffer and M.instance.buffer:is_visible()) == true
+  return Buffer.is_open(M.instance)
 end
 
 function M._do_delete(ref)
@@ -97,6 +97,7 @@ function M:open()
     context_highlight = false,
     on_detach = function()
       Watcher.instance(self.root):unregister(self)
+      self.buffer = nil
     end,
     mappings = {
       v = {

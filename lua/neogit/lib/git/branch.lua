@@ -125,6 +125,12 @@ function M.is_unmerged(branch, base)
 end
 
 ---@return string|nil
+function M.base_commit()
+  local result = git.cli.reflog.show.args("--no-abbrev", M.current()).call { hidden = true }
+  return vim.split(result.stdout[#result.stdout], " ")[1]
+end
+
+---@return string|nil
 function M.base_branch()
   local value = git.config.get("neogit.baseBranch")
   if value:is_set() then

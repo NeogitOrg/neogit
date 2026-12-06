@@ -84,6 +84,18 @@ RSpec.describe "Status Buffer", :git, :nvim do
     # end
   end
 
+  describe "diffing a visual selection" do
+    it "opens the diff popup for a selected file" do
+      create_file("testfile", "changed\n")
+      nvim.refresh
+      nvim.move_to_line("testfile", after: "Unstaged changes")
+      nvim.keys("Vd")
+
+      expect(nvim.errors).to be_empty
+      expect(nvim.filetype).to eq("NeogitPopup")
+    end
+  end
+
   describe "staging tracked files" do
     before do
       File.write("foo", "original content\n")
@@ -122,7 +134,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
       nvim.keys("S")
       await do
         expect(`git diff --cached --name-only`.strip).to eq("tracked")
-        expect(git.status.untracked).not_to be_empty
+        expect(git.status_info.untracked).not_to be_empty
       end
     end
   end
@@ -142,7 +154,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
       nvim.keys("u")
       await do
         expect(`git diff --cached --name-only`.strip).to be_empty
-        expect(git.status.changed.keys).to contain_exactly("foo")
+        expect(git.status_info.changed.keys).to contain_exactly("foo")
       end
     end
 
@@ -150,7 +162,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
       nvim.keys("U")
       await do
         expect(`git diff --cached --name-only`.strip).to be_empty
-        expect(git.status.changed.keys).to contain_exactly("foo")
+        expect(git.status_info.changed.keys).to contain_exactly("foo")
       end
     end
 
@@ -159,7 +171,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
       nvim.keys("Vu") # visual line mode, then unstage
       await do
         expect(`git diff --cached --name-only`.strip).to be_empty
-        expect(git.status.changed.keys).to contain_exactly("foo")
+        expect(git.status_info.changed.keys).to contain_exactly("foo")
       end
     end
   end
@@ -180,7 +192,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
         nvim.keys("x")
         await do
           expect(File.read("foo")).to eq("original\n")
-          expect(git.status.changed).to be_empty
+          expect(git.status_info.changed).to be_empty
         end
       end
     end
@@ -294,6 +306,77 @@ RSpec.describe "Status Buffer", :git, :nvim do
         end
       end
     end
+
+    context "with staged modification and unstaged changes in the same file" do
+      before do
+        File.write("foo", "a\nb\nc\nd\ne\nf\ng\nh\n")
+        git.add("foo")
+        git.commit("initial commit")
+        File.write("foo", "A\nb\nc\nd\ne\nf\ng\nh\n")
+        git.add("foo")
+        File.write("foo", "A\nb\nc\nd\ne\nf\ng\nH\n")
+        nvim.refresh
+      end
+
+      it "keeps the unstaged changes when discarding the file" do
+        nvim.move_to_line("modified   foo", after: "Staged changes")
+        nvim.confirm(true)
+        nvim.keys("x")
+        await do
+          expect(File.read("foo")).to eq("a\nb\nc\nd\ne\nf\ng\nH\n")
+          expect(`git diff --cached --name-only`.strip).to be_empty
+        end
+      end
+
+      it "keeps the unstaged changes when discarding the section" do
+        nvim.move_to_line("Staged changes")
+        nvim.confirm(true)
+        nvim.keys("x")
+        await do
+          expect(File.read("foo")).to eq("a\nb\nc\nd\ne\nf\ng\nH\n")
+          expect(`git diff --cached --name-only`.strip).to be_empty
+        end
+      end
+
+      it "keeps the unstaged changes when discarding a visual selection" do
+        nvim.move_to_line("modified   foo", after: "Staged changes")
+        nvim.confirm(true)
+        nvim.keys("Vx")
+        await do
+          expect(File.read("foo")).to eq("a\nb\nc\nd\ne\nf\ng\nH\n")
+          expect(`git diff --cached --name-only`.strip).to be_empty
+        end
+      end
+
+      it "keeps the unstaged changes when the file name has a space" do
+        File.write("my foo", "a\nb\nc\nd\ne\nf\ng\nh\n")
+        git.add("my foo")
+        git.commit("add my foo")
+        File.write("my foo", "A\nb\nc\nd\ne\nf\ng\nh\n")
+        git.add("my foo")
+        File.write("my foo", "A\nb\nc\nd\ne\nf\ng\nH\n")
+        nvim.refresh
+
+        nvim.move_to_line("modified   my foo", after: "Staged changes")
+        nvim.confirm(true)
+        nvim.keys("x")
+        await do
+          expect(File.read("my foo")).to eq("a\nb\nc\nd\ne\nf\ng\nH\n")
+        end
+      end
+
+      it "keeps the unstaged changes when discarding the hunk" do
+        nvim.move_to_line("modified   foo", after: "Staged changes")
+        nvim.keys("<tab>")
+        nvim.move_to_line("+A")
+        nvim.confirm(true)
+        nvim.keys("x")
+        await do
+          expect(File.read("foo")).to eq("a\nb\nc\nd\ne\nf\ng\nH\n")
+          expect(`git diff --cached --name-only`.strip).to be_empty
+        end
+      end
+    end
   end
 
   describe "visual reverse" do
@@ -402,14 +485,14 @@ RSpec.describe "Status Buffer", :git, :nvim do
     before do
       initialize_submodule_source
 
-      git.config("protocol.file.allow", "always")
+      git.config_set("protocol.file.allow", "always")
       unless system("git", "-c", "protocol.file.allow=always", "submodule", "add", submodule_source_dir, submodule_path)
         raise "Failed to add submodule"
       end
 
       git.commit("Add submodule")
 
-      File.open(File.join(submodule_path, "file.txt"), "a") { _1.puts("local change") }
+      File.open(File.join(submodule_path, "file.txt"), "a") { it.puts("local change") }
       nvim.lua(<<~LUA)
         local status = require("neogit.buffers.status")
         local instance = status.instance()
@@ -464,8 +547,8 @@ RSpec.describe "Status Buffer", :git, :nvim do
 
     def initialize_submodule_source
       repo = Git.init(submodule_source_dir)
-      repo.config("user.email", "test@example.com")
-      repo.config("user.name", "tester")
+      repo.config_set("user.email", "test@example.com")
+      repo.config_set("user.name", "tester")
       File.write(File.join(submodule_source_dir, "file.txt"), "submodule file\n")
       repo.add("file.txt")
       repo.commit("Initial submodule commit")

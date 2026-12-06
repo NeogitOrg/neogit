@@ -39,7 +39,7 @@ end
 
 ---@return boolean
 function M.is_open()
-  return (M.instance and M.instance.buffer and M.instance.buffer:is_visible()) == true
+  return Buffer.is_open(M.instance)
 end
 
 function M:open(_)
@@ -165,9 +165,8 @@ function M:open(_)
         [status_maps["YankSelected"]] = function()
           local yank = self.buffer.ui:get_commit_under_cursor()
           if yank then
-            yank = string.format("'%s'", yank)
-            vim.cmd.let("@+=" .. yank)
-            vim.cmd.echo(yank)
+            vim.fn.setreg("+", yank)
+            vim.cmd.echo(string.format("%q", yank))
           else
             vim.cmd("echo ''")
           end

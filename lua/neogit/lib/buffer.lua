@@ -304,6 +304,12 @@ function Buffer:hide()
   end
 end
 
+---@param instance { buffer: Buffer? }|nil
+---@return boolean
+function Buffer.is_open(instance)
+  return instance ~= nil and instance.buffer ~= nil and instance.buffer:is_visible()
+end
+
 function Buffer:is_visible()
   local buffer_in_window = #fn.win_findbuf(self.handle) > 0
   local window_in_tabpage = vim.tbl_contains(api.nvim_tabpage_list_wins(0), self.win_handle)
@@ -753,11 +759,6 @@ function Buffer.create(config)
     buffer:set_buffer_option("buftype", config.buftype or "nofile")
   end
 
-  if config.filetype then
-    logger.debug("[BUFFER:" .. buffer.handle .. "] Setting filetype: " .. config.filetype)
-    buffer:set_filetype(config.filetype)
-  end
-
   if config.status_column then
     buffer:set_window_option("statuscolumn", config.status_column)
     buffer:set_window_option("signcolumn", "no")
@@ -813,6 +814,7 @@ function Buffer.create(config)
     buffer:set_window_option("foldlevel", 99)
     buffer:set_window_option("foldminlines", 0)
     buffer:set_window_option("foldtext", "")
+    buffer:set_window_option("statuscolumn", "")
     buffer:set_window_option("foldcolumn", "0")
     buffer:set_window_option("listchars", "")
     buffer:set_window_option("list", false)
@@ -845,8 +847,14 @@ function Buffer.create(config)
     buffer:set_window_option("spell", config.spell_check or false)
     buffer:set_window_option("wrap", false)
     buffer:set_window_option("foldmethod", "manual")
+
     -- TODO: Need to find a way to turn this off properly when unloading plugin
     -- buffer:set_window_option("winfixbuf", true)
+  end
+
+  if config.filetype then
+    logger.debug("[BUFFER:" .. buffer.handle .. "] Setting filetype: " .. config.filetype)
+    buffer:set_filetype(config.filetype)
   end
 
   if config.render then
@@ -1029,7 +1037,17 @@ end
 ---@param name string
 ---@return Buffer
 function Buffer.from_name(name)
-  local buffer_handle = fn.bufnr(name)
+  -- `bufnr()` also accepts a partial match, which would reuse a buffer with the same name that was created in another
+  -- directory (e.g. the status buffer of another repository). Only reuse a buffer whose full name matches.
+  local full_name = fn.fnamemodify(name, ":p")
+  local buffer_handle = -1
+  for _, handle in ipairs(api.nvim_list_bufs()) do
+    if api.nvim_buf_get_name(handle) == full_name then
+      buffer_handle = handle
+      break
+    end
+  end
+
   if buffer_handle == -1 then
     buffer_handle = api.nvim_create_buf(false, false)
     api.nvim_buf_set_name(buffer_handle, name)
