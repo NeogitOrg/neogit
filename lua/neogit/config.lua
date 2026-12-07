@@ -138,6 +138,9 @@ end
 ---@field item NeogitConfigSignsIcon The icons to use for open and closed items
 ---@field section NeogitConfigSignsIcon The icons to use for open and closed sections
 
+---@class NeogitConfigTreesitter
+---@field determine_parser fun(lang: string?, source: string): string? The parser for a diff hunk, given the language detected from its file name and the hunk's text. nil skips highlighting
+
 ---@class NeogitConfigSection A section to show in the Neogit Status buffer, e.g. Staged/Unstaged/Untracked
 ---@field folded boolean Whether or not this section should be open or closed by default
 ---@field hidden boolean Whether or not this section should be shown
@@ -405,6 +408,7 @@ end
 ---@field use_default_keymaps? boolean
 ---@field highlight? HighlightOptions
 ---@field treesitter_diff_highlight? boolean Apply syntax highlighting to diff hunks via treesitter
+---@field treesitter? NeogitConfigTreesitter
 ---@field word_diff_highlight? boolean Apply word-diff highlighting to diff hunks
 ---@field builders? { [string]: fun(builder: PopupBuilder) }
 ---@field hooks? { [NeogitHook]: fun(data: table?) }
@@ -418,6 +422,11 @@ function M.get_default_values()
     disable_context_highlighting = false,
     disable_signs = false,
     treesitter_diff_highlight = false,
+    treesitter = {
+      determine_parser = function(lang)
+        return lang
+      end,
+    },
     word_diff_highlight = true,
     prompt_force_push = true,
     prompt_amend_commit = true,
@@ -1239,6 +1248,9 @@ function M.validate_config()
     validate_type(config.disable_signs, "disable_signs", "boolean")
     validate_type(config.git_executable, "git_executable", "string")
     validate_type(config.telescope_sorter, "telescope_sorter", "function")
+    if validate_type(config.treesitter, "treesitter", "table") then
+      validate_type(config.treesitter.determine_parser, "treesitter.determine_parser", "function")
+    end
     validate_type(config.use_per_project_settings, "use_per_project_settings", "boolean")
     validate_type(config.remember_settings, "remember_settings", "boolean")
     validate_type(config.sort_branches, "sort_branches", "string")

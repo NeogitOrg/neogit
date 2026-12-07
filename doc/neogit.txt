@@ -90,6 +90,13 @@ to Neovim users.
     neogit.setup {
     -- Use Treesitter to apply syntax highlighting to diff hunks
     treesitter_diff_highlight = true,
+    treesitter = {
+      -- The parser to highlight a diff hunk with, given the language detected from its file name
+      -- (or nil) and the hunk's text. Return nil to leave the hunk unhighlighted.
+      determine_parser = function(lang, source)
+        return lang
+      end,
+    },
     -- Apply word-diff highlights to diff hunks
     word_diff_highlight = true,
     -- Hides the hints at the top of the status buffer

@@ -115,3 +115,71 @@ describe("word_diff_spans", function()
     eq(1.0, distance)
   end)
 end)
+
+describe("apply", function()
+  local Buffer = require("neogit.lib.buffer")
+  local config = require("neogit.config")
+
+  before_each(function()
+    config.values = config.get_default_values()
+    config.values.treesitter_diff_highlight = true
+  end)
+
+  after_each(function()
+    config.values = config.get_default_values()
+  end)
+
+  local hunk = {
+    " local function name()",
+    "-  return 1",
+    "+  return 2",
+    " end",
+  }
+
+  --- The syntax highlight groups apply() puts on a hunk from filepath
+  local function highlights(filepath)
+    local buffer = Buffer:new(vim.api.nvim_create_buf(false, true))
+    vim.api.nvim_buf_set_lines(buffer.handle, 0, -1, false, hunk)
+    diff.apply(buffer, { { first_line = 0, last_line = #hunk, filepath = filepath } })
+
+    local groups = {}
+    local ns = buffer:get_namespace_id("NeogitDiffHighlight")
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buffer.handle, ns, 0, -1, { details = true })) do
+      groups[mark[4].hl_group] = true
+    end
+    vim.api.nvim_buf_delete(buffer.handle, { force = true })
+    return groups
+  end
+
+  it("highlights with the parser for the file's language by default", function()
+    assert.is_true(highlights("lua/module.lua")["@keyword.return"])
+  end)
+
+  it("passes the detected language and the hunk's text to treesitter.determine_parser", function()
+    local args
+    config.values.treesitter.determine_parser = function(lang, source)
+      args = { lang, source }
+      return lang
+    end
+
+    highlights("lua/module.lua")
+
+    eq({ "lua", "local function name()\n  return 1\n  return 2\nend" }, args)
+  end)
+
+  it("highlights with the parser treesitter.determine_parser returns", function()
+    config.values.treesitter.determine_parser = function()
+      return "lua"
+    end
+
+    assert.is_true(highlights("module.unknown")["@keyword.return"])
+  end)
+
+  it("doesn't highlight when treesitter.determine_parser returns nil", function()
+    config.values.treesitter.determine_parser = function()
+      return nil
+    end
+
+    assert.is_nil(highlights("lua/module.lua")["@keyword.return"])
+  end)
+end)
