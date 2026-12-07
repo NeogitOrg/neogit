@@ -114,6 +114,60 @@ line3
     )
   end)
 
+  it("re-adds a kept last line that had no final newline when lines are added after it", function()
+    local patch = run_with_hunk(
+      [[@@ -1,2 +1,3 @@
+ a
+-b
+\ No newline at end of file
++b
++c]],
+      5,
+      5
+    )
+
+    eq(
+      [[--- a/test.txt
++++ b/test.txt
+@@ -1,2 +1,3 @@
+ a
+-b
+\ No newline at end of file
++b
++c
+
+]],
+      patch
+    )
+  end)
+
+  it("keeps a rewritten last line without final newline when a later added line is staged", function()
+    local patch = run_with_hunk(
+      [[@@ -1,2 +1,3 @@
+ a
+-b
+\ No newline at end of file
++X
++Y]],
+      5,
+      5
+    )
+
+    eq(
+      [[--- a/test.txt
++++ b/test.txt
+@@ -1,2 +1,3 @@
+ a
+-b
+\ No newline at end of file
++b
++Y
+
+]],
+      patch
+    )
+  end)
+
   describe("in reverse", function()
     it("removes removed lines outside of the selection", function()
       local patch = run_with_hunk(

@@ -36,6 +36,16 @@ function M.generate_patch(hunk, opts)
   local diff_content = {}
   local len_start = hunk.index_len
   local len_offset = 0
+  local readd_line
+
+  local first_added
+  for k = from, to do
+    local selected = hunk.lines[k]
+    if selected and vim.startswith(selected, "+") then
+      first_added = selected:sub(2)
+      break
+    end
+  end
 
   for k, line in pairs(hunk.lines) do
     local operand, l = line:match("^([+ -])(.*)")
@@ -48,7 +58,19 @@ function M.generate_patch(hunk, opts)
         -- since we want to keep that line.
         if not reverse then
           if operand == "-" then
-            table.insert(diff_content, " " .. l)
+            -- A kept last line without a final newline can't stay context when selected lines are added
+            -- after it: git would glue the first added line to it. Remove it, and add it back with a newline
+            -- unless the selected lines already start with it.
+            if k < from and first_added and vim.startswith(hunk.lines[k + 1] or "", "\\") then
+              table.insert(diff_content, line)
+              len_offset = len_offset - 1
+              if first_added ~= l then
+                readd_line = "+" .. l
+                len_offset = len_offset + 1
+              end
+            else
+              table.insert(diff_content, " " .. l)
+            end
           end
           -- If we want to apply the patch in reverse, we need to include every `+` line we skip as a normal line, since
           -- it's unchanged as far as the diff is concerned and should not be reversed.
@@ -62,6 +84,10 @@ function M.generate_patch(hunk, opts)
       end
     else
       table.insert(diff_content, line)
+      if readd_line then
+        table.insert(diff_content, readd_line)
+        readd_line = nil
+      end
     end
   end
 
