@@ -234,6 +234,15 @@ function Buffer:cursor_line()
   return api.nvim_win_get_cursor(0)[1]
 end
 
+local function last_buf_quit()
+  local ok = pcall(vim.cmd.bprev)
+  if not ok and config.values.exit_if_last_buf then
+    vim.cmd.quit()
+  else
+    vim.cmd.enew()
+  end
+end
+
 function Buffer:close(force)
   if force == nil then
     force = false
@@ -248,10 +257,10 @@ function Buffer:close(force)
     if self.old_buf and api.nvim_buf_is_valid(self.old_buf) then
       local ok = pcall(api.nvim_win_set_buf, self.win_handle, self.old_buf)
       if not ok then
-        vim.cmd.enew()
+        last_buf_quit()
       end
     else
-      vim.cmd.enew()
+      last_buf_quit()
     end
     return
   end
