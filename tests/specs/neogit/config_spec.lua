@@ -31,6 +31,11 @@ describe("Neogit config", function()
         assert.True(vim.tbl_count(require("neogit.config").validate_config()) ~= 0)
       end)
 
+      it("should return invalid when treesitter.determine_parser isn't a function", function()
+        config.values.treesitter.determine_parser = "not a function"
+        assert.True(vim.tbl_count(require("neogit.config").validate_config()) ~= 0)
+      end)
+
       it("should return invalid when disable_insert_on_commit isn't a boolean", function()
         config.values.disable_insert_on_commit = "not a boolean"
         assert.True(vim.tbl_count(require("neogit.config").validate_config()) ~= 0)

@@ -175,9 +175,10 @@ function M.apply(buf, regions)
         do
           local ft = vim.filetype.match { filename = region.filepath:match("-> (.+)$") or region.filepath }
           local lang = ft and vim.treesitter.language.get_lang(ft)
+          local source = table.concat(stripped, "\n")
+          lang = config.values.treesitter.determine_parser(lang, source)
 
           if lang and pcall(vim.treesitter.language.inspect, lang) then
-            local source = table.concat(stripped, "\n")
             local ts_parser = vim.treesitter.get_string_parser(source, lang)
             ts_parser:parse()
             ts_parser:for_each_tree(function(tree, ltree)
