@@ -92,5 +92,22 @@ RSpec.describe "Push Popup", :git, :nvim, :popup, :with_remote_origin do
         end
       end
     end
+
+    describe "Push to elsewhere" do
+      it "pushes the current branch to the chosen remote branch" do
+        git.push("origin", "master")
+        git.checkout("feature", new_branch: true)
+        File.write("example.txt", "hello, world")
+        git.add("example.txt")
+        git.commit("commit A")
+        nvim.refresh
+
+        nvim.keys("e")
+        nvim.keys("origin/master<cr>")
+        await do
+          expect(git.branch_list("origin/master").first.target_oid).to eq(git.show("HEAD").split[1])
+        end
+      end
+    end
   end
 end

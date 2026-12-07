@@ -107,7 +107,7 @@ function M.to_elsewhere(popup)
 
   if target then
     local remote, branch = git.branch.parse_remote_branch(target)
-    push_to(popup:get_arguments(), remote, branch)
+    push_to(popup:get_arguments(), remote, git.branch.current() .. ":" .. branch)
   end
 end
 
