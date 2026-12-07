@@ -1,4 +1,7 @@
 local subject = require("neogit.lib.git.log")
+local config = require("neogit.config")
+local hl = require("neogit.lib.hl")
+local util = require("tests.util.util")
 
 describe("lib.git.log.parse", function()
   it("parses commit with message and diff", function()
@@ -526,5 +529,84 @@ describe("lib.git.log.parse", function()
       remotes = {},
       tags = { "0.5.7", "foo-bar" },
     }, subject.branch_info("tag: 0.5.7, tag: foo-bar", remotes))
+  end)
+end)
+
+describe("lib.git.log.list graph highlights", function()
+  local original_cwd
+  local original_graph_style
+
+  before_each(function()
+    original_cwd = vim.fn.getcwd()
+    original_graph_style = config.values.graph_style
+  end)
+
+  after_each(function()
+    config.values.graph_style = original_graph_style
+    vim.cmd.cd(vim.fn.fnameescape(original_cwd))
+  end)
+
+  local function commit_file(filename, content, message)
+    vim.fn.writefile({ content }, filename)
+    util.system { "git", "add", filename }
+    util.system {
+      "git",
+      "-c",
+      "user.name=Neogit Test",
+      "-c",
+      "user.email=test@neogit-test.test",
+      "commit",
+      "-m",
+      message,
+    }
+  end
+
+  it("does not bold colored kitty graph connector strokes", function()
+    local repo_dir = util.create_temp_dir("kitty-log-graph")
+    vim.cmd.cd(vim.fn.fnameescape(repo_dir))
+    util.system { "git", "init", "--initial-branch", "master" }
+
+    commit_file("base.txt", "base", "base")
+    util.system { "git", "checkout", "-b", "side" }
+    commit_file("side.txt", "side", "side")
+    util.system { "git", "checkout", "master" }
+    commit_file("main.txt", "main", "main")
+    util.system {
+      "git",
+      "-c",
+      "user.name=Neogit Test",
+      "-c",
+      "user.email=test@neogit-test.test",
+      "merge",
+      "--no-ff",
+      "--no-edit",
+      "side",
+    }
+
+    config.values.graph_style = "kitty"
+    hl.setup(config.values)
+
+    local entries = subject.list({ "--all" }, {}, {}, true, true)
+    local stroke_colors = {}
+
+    for _, entry in ipairs(entries) do
+      if type(entry.graph) == "table" then
+        for _, cell in ipairs(entry.graph) do
+          if cell.oid == false and cell.color and cell.text ~= " " then
+            stroke_colors[cell.color] = true
+            assert.is_true(
+              cell.color:match("^Bold") == nil,
+              "expected connector stroke to use a non-bold graph highlight, got " .. cell.color
+            )
+
+            local highlight = vim.api.nvim_get_hl(0, { name = "NeogitGraph" .. cell.color })
+            assert.is_true(highlight.bold ~= true)
+            assert.is_true(type(highlight.fg) == "number")
+          end
+        end
+      end
+    end
+
+    assert.is_true(vim.tbl_count(stroke_colors) > 1, "expected colored connector strokes")
   end)
 end)
