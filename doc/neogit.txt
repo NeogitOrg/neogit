@@ -310,6 +310,9 @@ to Neovim users.
         -- Requires you to have `esmuellert/codediff.nvim` installed.
         codediff = nil,
 
+        -- Optional. Select it with diff_viewer = "diffbandit".
+        diffbandit = nil,
+
         -- If enabled, uses fzf-lua for menu selection. If the telescope integration
         -- is also selected then telescope is used instead
         -- Requires you to have `ibhagwan/fzf-lua` installed.
@@ -326,7 +329,7 @@ to Neovim users.
         snacks = nil,
     },
     -- Which diff viewer to use. nil = auto-detect (tries diffview first, then codediff).
-    -- Can be "diffview" or "codediff".
+    -- Can be "diffview", "codediff", or "diffbandit".
     diff_viewer = nil,
     sections = {
         -- Reverting/Cherry Picking
@@ -1478,9 +1481,14 @@ For these actions to become available, Neogit needs to have a diff viewer
 integration enabled. Supported viewers are:
 - `diffview.nvim`: https://github.com/sindrets/diffview.nvim
 - `codediff.nvim`: https://github.com/esmuellert/codediff.nvim
+- `diffbandit.nvim`: https://github.com/CoreyKaylor/diffbandit.nvim
 
-By default, Neogit will auto-detect which viewer is available. You can
-explicitly set the viewer with the `diff_viewer` option. See |neogit_setup_plugin|.
+By default, Neogit tries Diffview and then CodeDiff. To use DiffBandit,
+install it and set `diff_viewer = "diffbandit"` in |neogit_setup_plugin|.
+The diff popup can open selected files, staged or unstaged changes, the
+worktree, commits, and ranges. Stash diffs are unavailable with this viewer.
+Neogit's conflict staging actions can still use Diffview or CodeDiff when
+available.
 
   • Diff this                                                 *neogit_diff_this*
     Show the diff for the file referred to by a hunk under the cursor.
