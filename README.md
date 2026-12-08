@@ -35,6 +35,7 @@ Here's an example spec for [Lazy](https://github.com/folke/lazy.nvim), but you'r
     -- Only one of these is needed.
     "sindrets/diffview.nvim",        -- optional
     "esmuellert/codediff.nvim",      -- optional
+    "CoreyKaylor/diffbandit.nvim",   -- optional
 
     -- For a custom log pager
     "m00qek/baleia.nvim",            -- optional
@@ -338,6 +339,9 @@ neogit.setup {
     -- Requires you to have `esmuellert/codediff.nvim` installed.
     codediff = nil,
 
+    -- Optional. Select it with diff_viewer = "diffbandit".
+    diffbandit = nil,
+
     -- If enabled, uses fzf-lua for menu selection. If the telescope integration
     -- is also selected then telescope is used instead
     -- Requires you to have `ibhagwan/fzf-lua` installed.
@@ -354,7 +358,7 @@ neogit.setup {
     snacks = nil,
   },
   -- Which diff viewer to use. nil = auto-detect (tries diffview first, then codediff).
-  -- Can be "diffview" or "codediff".
+  -- Can be "diffview", "codediff", or "diffbandit".
   diff_viewer = nil,
   sections = {
     -- Reverting/Cherry Picking

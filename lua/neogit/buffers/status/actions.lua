@@ -7,8 +7,8 @@ local logger = require("neogit.logger")
 local input = require("neogit.lib.input")
 local notification = require("neogit.lib.notification")
 local util = require("neogit.lib.util")
-local config = require("neogit.config")
 local jump = require("neogit.lib.jump")
+local diff = require("neogit.integrations.diff")
 
 local FuzzyFinderBuffer = require("neogit.buffers.fuzzy_finder")
 
@@ -1246,10 +1246,9 @@ M.n_stage = function(self)
       end
 
       if selection.item and git.status.is_unmerged(selection.item.mode) then
-        local diff_viewer = config.get_diff_viewer()
-        if diff_viewer and git.merge.is_conflicted(selection.item.name) then
-          local integration = diff_viewer == "codediff" and require("neogit.integrations.codediff")
-            or require("neogit.integrations.diffview")
+        local conflicted = git.merge.is_conflicted(selection.item.name)
+        local integration = conflicted and diff.get(true)
+        if integration then
           integration.open("conflict", selection.item.name, {
             on_close = {
               handle = self.buffer.handle,
@@ -1262,7 +1261,7 @@ M.n_stage = function(self)
             },
           })
         else
-          if not git.merge.is_conflicted(selection.item.name) then
+          if not conflicted then
             git.status.stage { selection.item.name }
             self:dispatch_refresh({ update_diffs = { "*:" .. selection.item.name } }, "n_stage")
           else
@@ -1290,10 +1289,8 @@ M.n_stage = function(self)
         self:dispatch_refresh({ update_diffs = { "untracked:*" } }, "n_stage")
       elseif section.options.section == "unstaged" then
         if git.status.any_unmerged() then
-          local diff_viewer = config.get_diff_viewer()
-          if diff_viewer then
-            local integration = diff_viewer == "codediff" and require("neogit.integrations.codediff")
-              or require("neogit.integrations.diffview")
+          local integration = diff.get(true)
+          if integration then
             integration.open("conflict", nil, {
               on_close = {
                 handle = self.buffer.handle,

@@ -399,8 +399,8 @@ end
 ---@field preview_buffer? NeogitConfigPopup Preview options
 ---@field popup? NeogitConfigPopup Set the default way of opening popups
 ---@field signs? NeogitConfigSigns Signs used for toggled regions
----@field integrations? { diffview: boolean, codediff: boolean, telescope: boolean, fzf_lua: boolean, mini_pick: boolean, snacks: boolean } Which integrations to enable
----@field diff_viewer? "diffview"|"codediff"|nil Which diff viewer to use (nil = auto-detect)
+---@field integrations? { diffview: boolean, codediff: boolean, diffbandit: boolean, telescope: boolean, fzf_lua: boolean, mini_pick: boolean, snacks: boolean } Which integrations to enable
+---@field diff_viewer? "diffview"|"codediff"|"diffbandit"|nil Which diff viewer to use (nil = auto-detect)
 ---@field sections? NeogitConfigSections
 ---@field ignored_settings? string[] Settings to never persist, format: "Filetype--cli-value", i.e. "NeogitCommitPopup--author"
 ---@field mappings? NeogitConfigMappings
@@ -570,6 +570,7 @@ function M.get_default_values()
       telescope = nil,
       diffview = nil,
       codediff = nil,
+      diffbandit = nil,
       fzf_lua = nil,
       mini_pick = nil,
       snacks = nil,
@@ -895,7 +896,7 @@ function M.validate_config()
       return
     end
 
-    local valid_viewers = { "diffview", "codediff" }
+    local valid_viewers = { "diffview", "codediff", "diffbandit" }
     if not vim.tbl_contains(valid_viewers, config.diff_viewer) then
       err(
         "diff_viewer",
@@ -909,7 +910,8 @@ function M.validate_config()
   end
 
   local function validate_integrations()
-    local valid_integrations = { "diffview", "codediff", "telescope", "fzf_lua", "mini_pick", "snacks" }
+    local valid_integrations =
+      { "diffview", "codediff", "diffbandit", "telescope", "fzf_lua", "mini_pick", "snacks" }
     if not validate_type(config.integrations, "integrations", "table") or #config.integrations == 0 then
       return
     end
@@ -1367,12 +1369,13 @@ function M.check_integration(name)
 end
 
 ---Returns the configured diff viewer, or auto-detects if not set
----@return string|nil The diff viewer to use ("diffview", "codediff"), or nil if none available
-function M.get_diff_viewer()
+---@param conflict? boolean Find a viewer for Neogit's conflict staging actions
+---@return string|nil
+function M.get_diff_viewer(conflict)
   local logger = require("neogit.logger")
   local viewer = M.values.diff_viewer
 
-  if viewer then
+  if viewer and not (conflict and viewer == "diffbandit") then
     -- Explicit choice - verify it's available
     if M.check_integration(viewer) then
       return viewer
