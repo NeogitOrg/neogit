@@ -180,7 +180,7 @@ function M.apply(buf, regions)
 
           if lang and pcall(vim.treesitter.language.inspect, lang) then
             local ts_parser = vim.treesitter.get_string_parser(source, lang)
-            ts_parser:parse()
+            ts_parser:parse(true)
             ts_parser:for_each_tree(function(tree, ltree)
               local query = vim.treesitter.query.get(ltree:lang(), "highlights")
               if not query then
