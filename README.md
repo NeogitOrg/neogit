@@ -35,7 +35,7 @@ Here's an example spec for [Lazy](https://github.com/folke/lazy.nvim), but you'r
     -- Only one of these is needed.
     "sindrets/diffview.nvim",        -- optional
     "esmuellert/codediff.nvim",      -- optional
-    "CoreyKaylor/diffbandit.nvim",  -- optional
+    "CoreyKaylor/diffbandit.nvim",   -- optional
 
     -- For a custom log pager
     "m00qek/baleia.nvim",            -- optional
