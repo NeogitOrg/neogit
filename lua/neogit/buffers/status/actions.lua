@@ -7,7 +7,6 @@ local logger = require("neogit.logger")
 local input = require("neogit.lib.input")
 local notification = require("neogit.lib.notification")
 local util = require("neogit.lib.util")
-local config = require("neogit.config")
 local jump = require("neogit.lib.jump")
 local diff = require("neogit.integrations.diff")
 
