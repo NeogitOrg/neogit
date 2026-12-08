@@ -136,11 +136,12 @@ describe("apply", function()
     " end",
   }
 
-  --- The syntax highlight groups apply() puts on a hunk from filepath
-  local function highlights(filepath)
+  --- The syntax highlight groups apply() puts on a hunk (by default, the Lua one above) from filepath
+  local function highlights(filepath, lines)
+    lines = lines or hunk
     local buffer = Buffer:new(vim.api.nvim_create_buf(false, true))
-    vim.api.nvim_buf_set_lines(buffer.handle, 0, -1, false, hunk)
-    diff.apply(buffer, { { first_line = 0, last_line = #hunk, filepath = filepath } })
+    vim.api.nvim_buf_set_lines(buffer.handle, 0, -1, false, lines)
+    diff.apply(buffer, { { first_line = 0, last_line = #lines, filepath = filepath } })
 
     local groups = {}
     local ns = buffer:get_namespace_id("NeogitDiffHighlight")
@@ -153,6 +154,10 @@ describe("apply", function()
 
   it("highlights with the parser for the file's language by default", function()
     assert.is_true(highlights("lua/module.lua")["@keyword.return"])
+  end)
+
+  it("highlights languages injected into the hunk", function()
+    assert.is_true(highlights("README.md", { "-Some text", "+Some **bold** text" })["@markup.strong"])
   end)
 
   it("passes the detected language and the hunk's text to treesitter.determine_parser", function()
