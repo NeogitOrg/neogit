@@ -280,7 +280,7 @@ end
 function M:close()
   if self.buffer then
     self.fold_state = self.buffer.ui:get_fold_state()
-    self.cursor_state = self.buffer:cursor_line()
+    self.cursor_state = self.buffer.ui:get_cursor_location()
     self.view_state = self.buffer:save_view()
 
     logger.debug("[STATUS] Closing Buffer")
@@ -352,7 +352,7 @@ function M:redraw(cursor, view)
 
   if self.cursor_state and self.view_state and self.buffer then
     logger.debug("[STATUS] Restoring cursor and view state")
-    self.buffer:restore_view(self.view_state, self.cursor_state)
+    self.buffer:restore_view(self.view_state, self.buffer.ui:resolve_cursor_location(self.cursor_state))
     self.view_state = nil
     self.cursor_state = nil
   elseif cursor and view and self.buffer then
