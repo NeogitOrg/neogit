@@ -554,4 +554,36 @@ RSpec.describe "Status Buffer", :git, :nvim do
       repo.commit("Initial submodule commit")
     end
   end
+
+  describe "reopening" do
+    before do
+      create_file("a.txt", "a\n")
+      create_file("b.txt", "b\n")
+      git.add(%w[a.txt b.txt])
+      git.commit("add a and b")
+      create_file("a.txt", "a changed\n")
+      create_file("b.txt", "b changed\n")
+      nvim.refresh
+    end
+
+    it "returns the cursor to the same item after the status changed while closed" do
+      nvim.move_to_line("b.txt", after: "Unstaged changes")
+      nvim.keys("q")
+      create_file("a.txt", "a\n")
+
+      nvim.lua <<~LUA
+        local done = false
+        vim.api.nvim_create_autocmd(
+          "User",
+          { pattern = "NeogitStatusRefreshed", once = true, callback = function() done = true end }
+        )
+        require("neogit").open()
+        assert(vim.wait(2000, function() return done end, 20), "Timed out waiting for NeogitStatusRefreshed")
+      LUA
+
+      await do
+        expect(nvim.fn("getline", ["."])).to include("b.txt")
+      end
+    end
+  end
 end

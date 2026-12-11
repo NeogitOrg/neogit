@@ -532,7 +532,8 @@ function Ui:resolve_cursor_location(cursor)
 
   if cursor.hunk.index_from == hunk.index_from then
     logger.debug(("[UI] Using hunk.first with offset %q"):format(cursor.hunk.name))
-    return hunk.first + (cursor.hunk_offset or 0) - (cursor.last - hunk.last)
+    -- hunk.first already includes the move; compensate only for lines the hunk lost or gained.
+    return hunk.first + (cursor.hunk_offset or 0) - ((cursor.last - cursor.first) - (hunk.last - hunk.first))
   else
     logger.debug(("[UI] Using hunk.first %q"):format(cursor.hunk.name))
     return hunk.first
