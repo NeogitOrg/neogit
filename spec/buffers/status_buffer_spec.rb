@@ -578,7 +578,7 @@ RSpec.describe "Status Buffer", :git, :nvim do
           { pattern = "NeogitStatusRefreshed", once = true, callback = function() done = true end }
         )
         require("neogit").open()
-        vim.wait(2000, function() return done end, 20)
+        assert(vim.wait(2000, function() return done end, 20), "Timed out waiting for NeogitStatusRefreshed")
       LUA
 
       await do
