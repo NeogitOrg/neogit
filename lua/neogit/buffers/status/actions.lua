@@ -15,6 +15,17 @@ local FuzzyFinderBuffer = require("neogit.buffers.fuzzy_finder")
 local fn = vim.fn
 local api = vim.api
 
+local split_window_kinds = {
+  split = true,
+  split_above = true,
+  split_above_all = true,
+  split_below = true,
+  split_below_all = true,
+  vsplit = true,
+  vsplit_left = true,
+  auto = true,
+}
+
 local function absolute_path(path)
   if vim.startswith(path, "/") or path:match("^%a:[/\\]") or vim.startswith(path, "\\\\") then
     return vim.fs.normalize(path)
@@ -1415,7 +1426,11 @@ M.n_goto_file = function(self)
     -- Goto COMMIT
     local ref = self.buffer.ui:get_yankable_under_cursor()
     if ref then
-      require("neogit.buffers.commit_view").new(ref):open()
+      local view = require("neogit.buffers.commit_view").new(ref)
+      if self.buffer.kind == "floating" and split_window_kinds[config.values.commit_view.kind] then
+        self:close()
+      end
+      view:open()
     end
   end
 end
