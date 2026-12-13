@@ -241,7 +241,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
       row(graph),
       col(
         flat_map({ commit.subject, commit.body }, function(line)
-          local lines = vim.split(line, "\\n")
+          local lines = vim.split(line, "\n", { plain = true })
 
           -- TODO: More correctly handle newlines/wrapping in messages
           -- lines = util.flat_map(lines, function(line)

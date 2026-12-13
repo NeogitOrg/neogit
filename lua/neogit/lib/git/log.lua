@@ -179,7 +179,9 @@ end
 
 local function make_commit(entry, graph)
   entry.graph = graph
-  entry.description = { entry.subject, entry.body }
+  -- %b ends with a line break: drop it, and give each line of the body its own entry
+  entry.body = (entry.body or ""):gsub("[\r\n]+$", "")
+  entry.description = { entry.subject, unpack(vim.split(entry.body, "\n", { plain = true })) }
 
   if entry.rel_date then
     entry.rel_date, _ = entry.rel_date:gsub(" ago$", "")
@@ -372,12 +374,13 @@ M.list = util.memoize(function(options, graph, files, hidden, graph_color)
   options, signature = show_signature(options)
   options = set_date_format(options)
 
+  -- trim = false keeps blank lines: they separate the paragraphs of a commit body
   local output = git.cli.log
     .format(format(signature))
     .args("--no-patch")
     .arg_list(options)
     .files(unpack(files))
-    .call({ hidden = hidden, ignore_error = hidden }).stdout
+    .call({ hidden = hidden, ignore_error = hidden, trim = false }).stdout
 
   local commits = record.decode(output) ---@type CommitLogEntry[]
   if vim.tbl_isempty(commits) then
