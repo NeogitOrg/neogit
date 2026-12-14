@@ -16,7 +16,7 @@ local git = require("neogit.lib.git")
 ---@field files string[]
 ---@field buffer Buffer
 ---@field header string
----@field fetch_func fun(offset: number): CommitLogEntry[]
+---@field fetch_func fun(shown: number): CommitLogEntry[] lists the log with more commits than the `shown` ones
 ---@field refresh_lock Semaphore
 local M = {}
 M.__index = M
@@ -25,7 +25,7 @@ M.__index = M
 ---@param commits CommitLogEntry[]|nil
 ---@param internal_args table|nil
 ---@param files string[]|nil list of files to filter by
----@param fetch_func fun(offset: number): CommitLogEntry[]
+---@param fetch_func fun(shown: number): CommitLogEntry[]
 ---@param header string
 ---@param remotes string[]
 ---@return LogViewBuffer
@@ -280,7 +280,7 @@ function M:open()
         ["+"] = a.void(function()
           local permit = self.refresh_lock:acquire()
 
-          self.commits = util.merge(self.commits, self.fetch_func(self:commit_count()))
+          self.commits = self.fetch_func(self:commit_count())
           self.buffer.ui:render(unpack(ui.View(self.commits, self.remotes, self.internal_args)))
 
           permit:forget()

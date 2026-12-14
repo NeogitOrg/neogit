@@ -9,13 +9,54 @@ local FuzzyFinderBuffer = require("neogit.buffers.fuzzy_finder")
 
 local a = require("neogit.lib.async")
 
+local DEFAULT_MAX_COUNT = 256
+
+---@param args string[]
+---@return number|nil
+local function max_count_of(args)
+  for _, arg in ipairs(args) do
+    local count = tonumber(arg:match("^%-%-max%-count=(%d+)$"))
+    if count then
+      return count
+    end
+  end
+end
+
+--- Replaces the `--max-count` of `args`. The new one goes last, where git prefers it to an earlier `-n`, but before
+--- a `--`, after which git reads paths.
+---@param args string[]
+---@param max_count number
+---@return string[]
+local function with_max_count(args, max_count)
+  local result = util.filter(args, function(arg)
+    return not arg:match("^%-%-max%-count=")
+  end)
+
+  local position = #result + 1
+  for i, arg in ipairs(result) do
+    if arg == "--" then
+      position = i
+      break
+    end
+  end
+
+  table.insert(result, position, ("--max-count=%d"):format(max_count))
+  return result
+end
+
 --- Runs `git log` and parses the commits
 ---@param popup table Contains the argument list
 ---@param flags table extra CLI flags like --branches or --remotes
+---@param max_count? number Number of commits to list instead of the popup's `--max-count`
 ---@return CommitLogEntry[]
-local function commits(popup, flags)
+local function commits(popup, flags, max_count)
+  local args = util.merge(popup:get_arguments(), flags)
+  if max_count then
+    args = with_max_count(args, max_count)
+  end
+
   return git.log.list(
-    util.merge(popup:get_arguments(), flags),
+    args,
     popup:get_internal_arguments().graph,
     popup.state.env.files,
     false,
@@ -23,12 +64,15 @@ local function commits(popup, flags)
   )
 end
 
+--- Lists the log again with one more page of commits. The commits already shown are read again rather than
+--- skipped, so that the graph is built for the whole list and no commit is listed twice.
 ---@param popup table
 ---@param flags table
----@return fun(offset: number): CommitLogEntry[]
+---@return fun(shown: number): CommitLogEntry[]
 local function fetch_more_commits(popup, flags)
-  return function(offset)
-    return commits(popup, util.merge(flags, { ("--skip=%s"):format(offset) }))
+  return function(shown)
+    local page = max_count_of(util.merge(popup:get_arguments(), flags)) or DEFAULT_MAX_COUNT
+    return commits(popup, flags, shown + page)
   end
 end
 
