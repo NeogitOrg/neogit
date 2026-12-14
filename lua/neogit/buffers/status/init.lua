@@ -342,7 +342,9 @@ function M:redraw(cursor, view)
   end
 
   logger.debug("[STATUS] Rendering UI")
-  self.buffer.ui:render(unpack(ui.Status(git.repo.state, self.config)))
+  self.buffer:call(function()
+    self.buffer.ui:render(unpack(ui.Status(git.repo.state, self.config)))
+  end)
 
   if self.fold_state and self.buffer then
     logger.debug("[STATUS] Restoring fold state")

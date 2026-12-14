@@ -211,6 +211,11 @@ local RebaseSection = Component.new(function(props)
 end)
 
 local SectionItemFile = function(section, config)
+  local mode_width = 0
+  for _, mode in pairs(config.status.mode_text) do
+    mode_width = math.max(mode_width, vim.fn.strdisplaywidth(mode))
+  end
+
   return Component.new(function(item)
     local load_diff = function(item)
       ---@param this Component
@@ -284,10 +289,7 @@ local SectionItemFile = function(section, config)
     if mode == "" then
       mode_text = ""
     elseif config.status.mode_padding > 0 then
-      mode_text = util.pad_right(
-        mode,
-        util.max_length(vim.tbl_values(config.status.mode_text)) + config.status.mode_padding
-      )
+      mode_text = util.str_min_width(mode, mode_width + config.status.mode_padding)
     end
 
     local unmerged_types = {
