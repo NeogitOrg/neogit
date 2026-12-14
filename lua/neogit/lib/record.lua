@@ -18,7 +18,6 @@ local insert = table.insert
 local gmatch = string.gmatch
 local format = string.format
 local split = vim.split
-local map = vim.tbl_map
 
 ---Parses a record string into a lua table
 ---@param record_string string
@@ -42,14 +41,24 @@ function M.decode(lines)
   end
 
   -- join lines into one string, since a record could potentially span multiple
-  -- lines if the subject/body fields contain \n or \r characters.
-  local lines = concat(lines, "")
+  -- lines if the subject/body fields contain \n or \r characters. Join them with
+  -- \n so a multi-line body keeps its line breaks.
+  local lines = concat(lines, "\n")
 
   -- Split the string into records, using the record separator character as a delimiter.
   -- If you commit message contains record separator control characters... this won't work,
   -- and you should feel bad about your choices.
-  local records = split(lines, record_separator.dec, { trimempty = true })
-  return map(parse_record, records)
+  -- Each record after the first starts with the line break that ended the previous one:
+  -- drop it, and drop what is left after the last record.
+  local records = {}
+  for _, record_string in ipairs(split(lines, record_separator.dec, { plain = true })) do
+    record_string = record_string:gsub("^[\r\n]+", "")
+    if record_string ~= BLANK then
+      insert(records, parse_record(record_string))
+    end
+  end
+
+  return records
 end
 
 ---@param tbl table Key/value pairs to format with delimiters
