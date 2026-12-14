@@ -121,4 +121,59 @@ describe("log popup", function()
     assert.is_true(buffer_text:find("base", 1, true) ~= nil)
     assert.is_nil(buffer_text:find("b only", 1, true))
   end)
+
+  describe(":NeogitLogCurrent", function()
+    local function prepare_repo_with_subdirectory()
+      local repo_dir = util.create_temp_dir("log-current-subdirectory")
+      vim.cmd.cd(vim.fn.fnameescape(repo_dir))
+      util.system { "git", "init", "--initial-branch", "master" }
+
+      vim.fn.mkdir("sub", "p")
+      commit_file("root.txt", "root", "root only")
+      commit_file("sub/file.txt", "one", "sub first")
+      commit_file("sub/file.txt", "two", "sub second")
+
+      return repo_dir
+    end
+
+    -- Neovim runs from `sub/`, while git commands run from the worktree root
+    local function enter_subdirectory(repo_dir)
+      vim.cmd.cd(vim.fn.fnameescape(repo_dir .. "/sub"))
+      require("neogit.lib.git.repository").instance(vim.fn.getcwd())
+    end
+
+    local function log_buffer_text()
+      assert.is_true(vim.wait(3000, function()
+        return vim.bo.filetype == "NeogitLogView"
+      end, 20))
+
+      return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+    end
+
+    it("shows the history of a file when Neovim runs from a subdirectory of the repository", function()
+      local repo_dir = prepare_repo_with_subdirectory()
+      require("neogit").setup { remember_settings = false }
+
+      enter_subdirectory(repo_dir)
+      vim.cmd.edit("file.txt")
+      vim.cmd("NeogitLogCurrent")
+
+      local buffer_text = log_buffer_text()
+      assert.is_true(buffer_text:find("sub second", 1, true) ~= nil)
+      assert.is_true(buffer_text:find("sub first", 1, true) ~= nil)
+      assert.is_nil(buffer_text:find("root only", 1, true))
+    end)
+
+    it("accepts a path relative to a subdirectory of the repository", function()
+      local repo_dir = prepare_repo_with_subdirectory()
+      require("neogit").setup { remember_settings = false }
+
+      enter_subdirectory(repo_dir)
+      vim.cmd("NeogitLogCurrent file.txt")
+
+      local buffer_text = log_buffer_text()
+      assert.is_true(buffer_text:find("sub second", 1, true) ~= nil)
+      assert.is_nil(buffer_text:find("root only", 1, true))
+    end)
+  end)
 end)
