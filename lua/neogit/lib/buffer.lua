@@ -10,6 +10,16 @@ local diff_highlights = require("neogit.lib.diff_highlights")
 
 local Path = require("neogit.lib.path")
 
+-- Select highlights per buffer without changing the window's persistent namespace.
+api.nvim_set_decoration_provider(api.nvim_create_namespace("NeogitHighlights"), {
+  on_win = function(_, _, bufnr)
+    api.nvim_set_hl_ns_fast(vim.b[bufnr].neogit_highlight_namespace or -1)
+  end,
+  on_end = function()
+    api.nvim_set_hl_ns_fast(-1)
+  end,
+})
+
 ---@class Buffer
 ---@field handle number
 ---@field win_handle number
@@ -833,7 +843,7 @@ function Buffer.create(config)
     end)
 
     local hl_ns = buffer:create_namespace("Highlights")
-    vim.api.nvim_win_set_hl_ns(buffer.win_handle, hl_ns)
+    vim.b[buffer.handle].neogit_highlight_namespace = hl_ns
     vim.api.nvim_set_hl(hl_ns, "Folded", { bg = "NONE", fg = "NONE" })
     vim.api.nvim_set_hl(hl_ns, "FoldedNC", { bg = "NONE", fg = "NONE" })
     vim.api.nvim_set_hl(hl_ns, "FoldColumn", { link = "NeogitFoldColumn" })
