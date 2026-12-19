@@ -82,6 +82,19 @@ function M.generate_patch(hunk, opts)
           len_start = len_start + (operand == "-" and -1 or 1)
         end
       end
+    elseif reverse and vim.startswith(line, "\\") and vim.startswith(hunk.lines[k - 1] or "", "-") then
+      -- The marker belongs to the preceding removal. Restore it only if that line
+      -- returns at EOF, otherwise Git joins it to the first kept addition.
+      local restore_at_eof = from <= k - 1 and k - 1 <= to
+      for i = to + 1, #hunk.lines do
+        if vim.startswith(hunk.lines[i], "+") then
+          restore_at_eof = false
+          break
+        end
+      end
+      if restore_at_eof then
+        table.insert(diff_content, line)
+      end
     else
       table.insert(diff_content, line)
       if readd_line then
@@ -107,7 +120,13 @@ function M.generate_patch(hunk, opts)
   table.insert(diff_content, 1, string.format("--- a/%s", path))
   table.insert(diff_content, eol)
 
-  return table.concat(diff_content, eol)
+  local patch = table.concat(diff_content, eol)
+  if reverse and eol == "\r\n" then
+    -- Git removes only the LF before a no-newline marker. A CR here would become file content.
+    patch = patch:gsub("\r\n\\", "\n\\")
+  end
+
+  return patch
 end
 
 ---@param patch string diff generated with M.generate_patch
