@@ -48,26 +48,6 @@ local function move_cwds_out_of_dir(dir)
   end
 end
 
-local function cleanup_dir(dir)
-  if vim.in_fast_event() then
-    a.util.scheduler()
-  end
-
-  dir = absolute_path(dir)
-  move_cwds_out_of_dir(dir)
-
-  for name, type in vim.fs.dir(dir, { depth = math.huge }) do
-    if type == "file" then
-      local bufnr = fn.bufnr(vim.fs.joinpath(dir, name))
-      if bufnr > 0 then
-        api.nvim_buf_delete(bufnr, { force = false })
-      end
-    end
-  end
-
-  fn.delete(dir, "rf")
-end
-
 local function empty_dir(dir)
   local ok, iter = pcall(vim.fs.dir, dir)
   return ok and iter and iter() == nil
@@ -94,6 +74,61 @@ local function cleanup_empty_parent_dirs(path)
 end
 
 ---@param items StatusItem[]
+local function discard_untracked(items)
+  -- Without a pathspec, git clean would target the entire worktree.
+  if #items == 0 then
+    return
+  end
+
+  if vim.in_fast_event() then
+    a.util.scheduler()
+  end
+
+  local paths = {}
+  local targets = {}
+  for _, item in ipairs(items) do
+    table.insert(paths, item.name)
+    targets[item.absolute_path] = true
+    if vim.endswith(item.name, "/") then
+      move_cwds_out_of_dir(item.absolute_path)
+    end
+  end
+
+  local function selected(path)
+    return targets[path]
+      or vim.iter(vim.fs.parents(path)):any(function(parent)
+        return targets[parent]
+      end)
+  end
+
+  local buffers = {}
+  for _, buf in ipairs(api.nvim_list_bufs()) do
+    local name = api.nvim_buf_get_name(buf)
+    if name ~= "" and selected(name) and vim.uv.fs_lstat(name) then
+      buffers[buf] = name
+    end
+  end
+
+  local result = git.cli.clean.force.files(unpack(paths)).call { await = true, ignore_error = true }
+  if result:failure() then
+    notification.warn(result.stderr[1] or "Failed to discard untracked files")
+  end
+
+  -- Git may leave ignored files behind or only partially clean a directory.
+  for buf, name in pairs(buffers) do
+    if not vim.uv.fs_lstat(name) then
+      pcall(api.nvim_buf_delete, buf, { force = false })
+    end
+  end
+
+  for path in pairs(targets) do
+    if not vim.uv.fs_lstat(path) then
+      cleanup_empty_parent_dirs(path)
+    end
+  end
+end
+
+---@param items StatusItem[]
 local function cleanup_items(items)
   if vim.in_fast_event() then
     a.util.scheduler()
@@ -111,8 +146,7 @@ local function cleanup_items(items)
     end
 
     if fn.isdirectory(resolved_path) == 1 then
-      cleanup_dir(resolved_path)
-      cleanup_empty_parent_dirs(resolved_path)
+      discard_untracked { item }
     elseif fn.delete(resolved_path) == 0 then
       cleanup_empty_parent_dirs(resolved_path)
     end
@@ -232,7 +266,7 @@ M.v_discard = function(self)
       end
 
       if #untracked_files > 0 then
-        cleanup_items(untracked_files)
+        discard_untracked(untracked_files)
       end
 
       if #unstaged_files > 0 then
@@ -839,19 +873,11 @@ M.n_discard = function(self)
 
     if selection.item and selection.item.first == fn.line(".") then -- Discard File
       if section == "untracked" then
-        local mode = git.config.get("status.showUntrackedFiles"):read()
-
+        local prompt = vim.endswith(selection.item.name, "/") and "Recursively discard %q?" or "Discard %q?"
+        message = prompt:format(selection.item.name)
         refresh = { update_diffs = { "untracked:" .. selection.item.name } }
-        if mode == "all" then
-          message = ("Discard %q?"):format(selection.item.name)
-          action = function()
-            cleanup_items { selection.item }
-          end
-        else
-          message = ("Recursively discard %q?"):format(selection.item.name)
-          action = function()
-            cleanup_dir(selection.item.name)
-          end
+        action = function()
+          discard_untracked { selection.item }
         end
       elseif section == "unstaged" then
         if git.status.is_unmerged(selection.item.mode) then
@@ -983,7 +1009,7 @@ M.n_discard = function(self)
       if section == "untracked" then
         message = ("Discard %s files?"):format(#selection.section.items)
         action = function()
-          cleanup_items(selection.section.items)
+          discard_untracked(selection.section.items)
         end
         refresh = { update_diffs = { "untracked:*" } }
       elseif section == "unstaged" then
