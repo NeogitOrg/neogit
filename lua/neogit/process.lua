@@ -14,10 +14,10 @@ local fn = vim.fn
 
 local command_masks = {
   vim.pesc(
-    " --no-pager --literal-pathspecs --no-optional-locks -c core.preloadindex=true -c color.ui=always -c diff.noprefix=false -c diff.submodule=short"
+    " --no-pager --literal-pathspecs --no-optional-locks -c core.preloadindex=true -c color.ui=always -c diff.noprefix=false -c core.quotePath=false -c diff.submodule=short"
   ),
   vim.pesc(
-    " --no-pager --no-optional-locks -c core.preloadindex=true -c color.ui=always -c diff.noprefix=false -c diff.submodule=short"
+    " --no-pager --no-optional-locks -c core.preloadindex=true -c color.ui=always -c diff.noprefix=false -c core.quotePath=false -c diff.submodule=short"
   ),
 }
 

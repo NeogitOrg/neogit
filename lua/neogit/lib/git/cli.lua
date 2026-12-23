@@ -1229,6 +1229,7 @@ local function new_builder(subcommand)
       "-c", "core.preloadindex=true",
       "-c", "color.ui=always",
       "-c", "diff.noprefix=false",
+      "-c", "core.quotePath=false",
       "-c", "diff.submodule=short",
       subcommand,
     }
