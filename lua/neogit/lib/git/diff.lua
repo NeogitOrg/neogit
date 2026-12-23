@@ -97,6 +97,15 @@ local function build_diff_header(output)
   return header, start_idx
 end
 
+---Removes the mode change lines, which git puts ahead of the lines that build_kind and build_file look up by position
+---@param header string[]
+---@return string[]
+local function strip_mode_change(header)
+  return util.filter(header, function(line)
+    return not line:match("^old mode %d+$") and not line:match("^new mode %d+$")
+  end)
+end
+
 ---@param header string[]
 ---@param kind string
 ---@return string
@@ -264,12 +273,16 @@ local function parse_diff(raw_diff, raw_stats)
   local lines = build_lines(raw_diff, start_idx)
   local hunks = build_hunks(lines)
   local pager_contents = build_pager_contents(header, lines, hunks)
-  local kind, info = build_kind(header)
-  local file = build_file(header, kind)
+  local file_header = strip_mode_change(header)
+  local kind, info = build_kind(file_header)
+  local file = build_file(file_header, kind)
   local stats = parse_diff_stats(raw_stats or {})
 
+  -- For renames `file` is "old -> new", which isn't a path. Hunks belong to the new one.
+  local hunk_file = kind == "renamed" and file_header[4]:match("rename to (.*)") or file
+
   util.map(hunks, function(hunk)
-    hunk.file = file
+    hunk.file = hunk_file
     return hunk
   end)
 
