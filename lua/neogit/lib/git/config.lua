@@ -139,6 +139,43 @@ function M.get_all_values(key)
   return git.cli.config.get_all(key).call({ hidden = true, ignore_error = true }).stdout
 end
 
+-- The characters git tries for `core.commentChar = auto`, in order
+local auto_comment_chars = vim.split("#;@!$%^&|:", "")
+
+---Finds what git starts comment lines with in a file it opened in the editor.
+---@param lines string[] Content of the file
+---@return string
+function M.comment_prefix(lines)
+  -- core.commentString is another name for core.commentChar. Git uses whichever is set last.
+  local result = git.cli.config
+    .args("--get-regexp", [[^core\.comment(char|string)$]])
+    .call({ hidden = true, ignore_error = true }).stdout
+  local prefix = (result[#result] or ""):match("^%S+ (.+)$") or "#"
+  if prefix:lower() ~= "auto" then
+    return prefix
+  end
+
+  -- The comments follow the message, and contain lines with nothing but the character
+  for i = #lines, 1, -1 do
+    if vim.tbl_contains(auto_comment_chars, lines[i]) then
+      return lines[i]
+    end
+  end
+
+  -- No comments (commit.status = false), so pick the character like git does
+  for _, char in ipairs(auto_comment_chars) do
+    local used = vim.iter(lines):any(function(line)
+      return vim.startswith(line, char)
+    end)
+
+    if not used then
+      return char
+    end
+  end
+
+  return "#"
+end
+
 function M.set(key, value)
   if not value or value == "" then
     M.unset(key)

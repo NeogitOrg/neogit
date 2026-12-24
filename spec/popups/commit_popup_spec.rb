@@ -64,6 +64,42 @@ RSpec.describe "Commit Popup", :git, :nvim, :popup do
       end
     end
 
+    describe "Comment character" do
+      before do
+        File.write("example.txt", "hello, world")
+        git.add("example.txt")
+      end
+
+      def commit_message
+        nvim.keys("c")
+        nvim.keys("subject<esc>")
+        nvim.keys("<c-c><c-c>")
+        await { expect(last_message).to start_with("subject") }
+        last_message
+      end
+
+      def last_message
+        git.log(1).execute.first.message
+      end
+
+      it "keeps the help out of the message with core.commentChar=auto" do
+        git.config_set("core.commentChar", "auto")
+        expect(commit_message).to eq("subject")
+      end
+
+      it "keeps the help out of the message when auto picks another character" do
+        git.config_set("core.commentChar", "auto")
+        File.write("template", "\n#1 is fixed")
+        git.config_set("commit.template", "template")
+        expect(commit_message).to eq("subject\n#1 is fixed")
+      end
+
+      it "keeps the help out of the message with core.commentString" do
+        git.config_set("core.commentString", "//")
+        expect(commit_message).to eq("subject")
+      end
+    end
+
     describe "Extend" do
       before do
         File.write("example.txt", "hello, world")
