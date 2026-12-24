@@ -72,10 +72,15 @@ RSpec.describe "Commit Popup", :git, :nvim, :popup do
 
       def commit_message
         nvim.keys("c")
-        nvim.keys("subject<esc>")
-        nvim.keys("<c-c><c-c>")
-        await { expect(last_message).to start_with("subject") }
+        await { expect(nvim.lua("return vim.fn.mode()")).to eq("i") }
+        nvim.keys("subject<esc><c-c><c-c>")
+        await_commit
         last_message
+      end
+
+      def await_commit
+        await { expect(last_message).to start_with("subject") }
+        nvim.refresh # Neogit must be done with the repository before it is deleted
       end
 
       def last_message
@@ -89,9 +94,9 @@ RSpec.describe "Commit Popup", :git, :nvim, :popup do
 
       it "keeps the help out of the message when auto picks another character" do
         git.config_set("core.commentChar", "auto")
-        File.write("template", "\n#1 is fixed")
+        File.write("template", "\n#1 is fixed\nthanks")
         git.config_set("commit.template", "template")
-        expect(commit_message).to eq("subject\n#1 is fixed")
+        expect(commit_message).to eq("subject\n#1 is fixed\nthanks")
       end
 
       it "keeps the help out of the message with core.commentString" do
