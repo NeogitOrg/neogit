@@ -4,7 +4,7 @@ local generate_patch_from_selection = require("neogit.lib.git").index.generate_p
 
 -- Helper-function to keep the testsuite clean, since the interface to the
 -- function under test is quite bloated
-local function run_with_hunk(hunk, from, to, reverse)
+local function run_with_hunk(hunk, from, to, reverse, file)
   local diff_from = 1
   local lines = vim.split(hunk, "\n")
   local header_matches =
@@ -17,7 +17,7 @@ local function run_with_hunk(hunk, from, to, reverse)
     diff_from = diff_from,
     diff_to = #lines,
     lines = vim.list_slice(lines, 2),
-    file = "test.txt",
+    file = file or "test.txt",
   }, { from = from, to = to, reverse = reverse })
 end
 
@@ -169,6 +169,104 @@ line3
   end)
 
   describe("in reverse", function()
+    it("separates a restored unterminated line from additions kept after it", function()
+      local patch = run_with_hunk(
+        [[@@ -1,2 +1,4 @@
+ a
+-b
+\ No newline at end of file
++X
++Y
++Z]],
+        2,
+        4,
+        true
+      )
+
+      eq(
+        [[--- a/test.txt
++++ b/test.txt
+@@ -1,4 +1,4 @@
+ a
+-b
++X
+ Y
+ Z
+
+]],
+        patch
+      )
+    end)
+
+    it("omits the marker of a skipped removal", function()
+      local patch = run_with_hunk(
+        [[@@ -1,1 +1,2 @@
+-b
+\ No newline at end of file
++X
++Y]],
+        4,
+        4,
+        true
+      )
+
+      eq(
+        [[--- a/test.txt
++++ b/test.txt
+@@ -1,1 +1,2 @@
+ X
++Y
+
+]],
+        patch
+      )
+    end)
+
+    it("keeps the marker when restoring the unterminated line at EOF", function()
+      local patch = run_with_hunk(
+        [[@@ -1,1 +1,2 @@
+-b
+\ No newline at end of file
++X
++Y]],
+        1,
+        4,
+        true
+      )
+
+      eq(
+        [[--- a/test.txt
++++ b/test.txt
+@@ -1,1 +1,2 @@
+-b
+\ No newline at end of file
++X
++Y
+
+]],
+        patch
+      )
+    end)
+
+    it("does not restore a stray carriage return before the marker in a CRLF file", function()
+      local path = vim.fn.tempname()
+      vim.fn.writefile({ "a\r", "X\r", "" }, path, "b")
+      local patch = run_with_hunk(
+        [[@@ -1,2 +1,2 @@
+ a
+-b
+\ No newline at end of file
++X]],
+        2,
+        4,
+        true,
+        path
+      )
+      vim.fn.delete(path)
+
+      eq(true, patch:find(" a\r\n-b\n\\ No newline at end of file\r\n+X\r\n", 1, true) ~= nil)
+    end)
+
     it("removes removed lines outside of the selection", function()
       local patch = run_with_hunk(
         [[@@ -1,2 +1,2 @@
