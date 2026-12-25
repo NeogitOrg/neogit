@@ -140,6 +140,19 @@ local function open(type, path, cursor)
   jump.open(type, path, cursor, "[Status - Open]")
 end
 
+local function drop_stashes(items)
+  -- Dropping a stash renumbers every older entry.
+  local indices = util.map(items, function(item)
+    return item.idx
+  end)
+  table.sort(indices, function(a, b)
+    return a > b
+  end)
+  for _, idx in ipairs(indices) do
+    git.stash.drop(("stash@{%d}"):format(idx))
+  end
+end
+
 local M = {}
 
 ---@param self StatusBuffer
@@ -213,14 +226,8 @@ M.v_discard = function(self)
           end
         end
       elseif section.name == "stashes" then
-        discard_message = ("Discard %s stashes?"):format(#selection.items)
-
-        for _, stash in ipairs(selection.items) do
-          table.insert(stashes, stash.name:match("(stash@{%d+})"))
-        end
-
-        table.sort(stashes)
-        stashes = util.reverse(stashes)
+        stashes = section.items
+        discard_message = ("Discard %s stashes?"):format(#stashes)
       end
     end
 
@@ -270,9 +277,7 @@ M.v_discard = function(self)
 
       -- TODO: Investigate why, when dropping multiple stashes, the UI doesn't get updated at the end
       if #stashes > 0 then
-        for _, stash in ipairs(stashes) do
-          git.stash.drop(stash)
-        end
+        drop_stashes(stashes)
       end
 
       self:dispatch_refresh({ update_diffs = invalidated_diffs }, "v_discard")
@@ -1056,9 +1061,7 @@ M.n_discard = function(self)
       elseif section == "stashes" then
         message = ("Discard %s stashes?"):format(#selection.section.items)
         action = function()
-          for _, stash in ipairs(selection.section.items) do
-            git.stash.drop(stash.name:match("(stash@{%d+})"))
-          end
+          drop_stashes(selection.section.items)
         end
       end
     end
