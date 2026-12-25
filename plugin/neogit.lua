@@ -18,7 +18,8 @@ end, { nargs = "*", desc = "Reset any saved flags" })
 
 api.nvim_create_user_command("NeogitLogCurrent", function(args)
   local action = require("neogit").action
-  local path = vim.fn.expand(args.fargs[1] or "%")
+  -- Git runs from the worktree root, so the path must not depend on Neovim's cwd
+  local path = vim.fn.fnamemodify(vim.fn.expand(args.fargs[1] or "%"), ":p")
 
   if args.range > 0 then
     action("log", "log_current", { "-L" .. args.line1 .. "," .. args.line2 .. ":" .. path })()
