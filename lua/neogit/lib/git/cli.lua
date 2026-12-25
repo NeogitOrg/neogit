@@ -78,6 +78,9 @@ end
 
 ---@class GitCommandInit: GitCommandBuilder
 
+---@class GitCommandClean: GitCommandBuilder
+---@field force self
+
 ---@class GitCommandCheckoutIndex: GitCommandBuilder
 ---@field all self
 ---@field force self
@@ -368,6 +371,7 @@ end
 ---@field checkout-index GitCommandCheckoutIndex
 ---@field cherry         GitCommandCherry
 ---@field cherry-pick    GitCommandCherryPick
+---@field clean          GitCommandClean
 ---@field commit         GitCommandCommit
 ---@field commit-tree    GitCommandCommitTree
 ---@field config         GitCommandConfig
@@ -666,6 +670,12 @@ local configurations = {
   },
 
   mv = config {},
+
+  clean = config {
+    flags = {
+      force = "--force",
+    },
+  },
 
   checkout = config {
     short_opts = {
