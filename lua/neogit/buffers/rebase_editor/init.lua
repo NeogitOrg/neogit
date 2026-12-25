@@ -62,7 +62,7 @@ function M.new(filename, on_unload)
 end
 
 function M:open(kind)
-  local comment_char = git.config.get("core.commentChar"):read() or "#"
+  local comment_char = git.config.comment_prefix(vim.fn.readfile(self.filename))
   local mapping = config.get_reversed_rebase_editor_maps()
   local mapping_I = config.get_reversed_rebase_editor_maps_I()
   local aborted = false
@@ -122,7 +122,8 @@ function M:open(kind)
         end
       end)
 
-      buffer:set_lines(vim.fn.search(string.format("%s Commands:", comment_char)) - 1, -1, true, {})
+      local line = vim.fn.search([[\V\^]] .. vim.fn.escape(comment_char, "\\") .. " Commands:") - 1
+      buffer:set_lines(line, -1, true, {})
       buffer:set_lines(-1, -1, false, help_lines)
       buffer:write()
       buffer:move_cursor(1)
