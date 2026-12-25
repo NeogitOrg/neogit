@@ -237,13 +237,13 @@ M.v_discard = function(self)
 
       if #unstaged_files > 0 then
         git.index.checkout(util.map(unstaged_files, function(item)
-          return item.escaped_path
+          return item.name
         end))
       end
 
       if #new_files > 0 then
         git.index.reset(util.map(new_files, function(item)
-          return item.escaped_path
+          return item.name
         end))
         cleanup_items(new_files)
       end
@@ -254,7 +254,7 @@ M.v_discard = function(self)
           if item.mode == "M" then
             table.insert(modified, item)
           else
-            table.insert(others, item.escaped_path)
+            table.insert(others, item.name)
           end
         end
 
