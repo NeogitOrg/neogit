@@ -179,3 +179,86 @@ describe("buffer filetype and window options", function()
     eq(false, status_buf:get_window_option("wrap"))
   end)
 end)
+
+describe("context highlights", function()
+  local Diff = require("neogit.buffers.common").Diff
+  local buffer
+
+  local function diff(file)
+    local lines = { "@@ -1 +1 @@", "-a", "+b", "@@ -9 +9 @@", "-c", "+d" }
+    return {
+      kind = "modified",
+      file = file,
+      info = {},
+      lines = lines,
+      pager_contents = { { "-a", "+b" }, { "-c", "+d" } },
+      hunks = { { diff_from = 1, diff_to = 3 }, { diff_from = 4, diff_to = 6 } },
+    }
+  end
+
+  local function highlights(cursor)
+    vim.api.nvim_win_set_cursor(0, { cursor, 0 })
+    vim.cmd("redraw!")
+
+    local groups = {}
+    local ns = buffer:get_namespace_id("ViewContext")
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(buffer.handle, ns, 0, -1, { details = true })) do
+      groups[mark[2] + 1] = mark[4].hl_group
+    end
+    return groups
+  end
+
+  before_each(function()
+    require("neogit").setup {}
+    buffer = Buffer.create {
+      name = "NeogitContextHighlightTest",
+      kind = "split",
+      context_highlight = true,
+      render = function()
+        return { Diff(diff("one")), Diff(diff("two")) }
+      end,
+    }
+  end)
+
+  after_each(function()
+    buffer:set_decorations("ViewContext", {})
+    vim.api.nvim_buf_delete(buffer.handle, { force = true })
+  end)
+
+  it("highlights the header of the diff around the current hunk", function()
+    -- Each diff is a header followed by two hunks of three lines
+    eq({
+      [1] = "NeogitDiffHeaderHighlight",
+      [2] = "NeogitHunkHeaderCursor",
+      [3] = "NeogitDiffDeleteHighlight",
+      [4] = "NeogitDiffAddHighlight",
+    }, highlights(2))
+
+    eq({
+      [1] = "NeogitDiffHeaderHighlight",
+      [5] = "NeogitHunkHeaderHighlight",
+      [6] = "NeogitDiffDeleteCursor",
+      [7] = "NeogitDiffAddHighlight",
+    }, highlights(6))
+
+    eq({
+      [8] = "NeogitDiffHeaderHighlight",
+      [9] = "NeogitHunkHeaderHighlight",
+      [10] = "NeogitDiffDeleteHighlight",
+      [11] = "NeogitDiffAddCursor",
+    }, highlights(11))
+  end)
+
+  it("uses the cursor highlight when the cursor is on the diff header", function()
+    local groups = highlights(8)
+    eq("NeogitDiffHeaderCursor", groups[8])
+    eq("NeogitHunkHeaderHighlight", groups[9])
+    eq(nil, groups[1])
+    assert.is_false(vim.tbl_isempty(vim.api.nvim_get_hl(0, { name = "NeogitDiffHeaderCursor" })))
+  end)
+
+  it("does not highlight the diff header when hunk highlighting is disabled", function()
+    vim.b[buffer.handle].neogit_disable_hunk_highlight = true
+    eq({ [6] = "NeogitDiffDeleteCursor" }, highlights(6))
+  end)
+end)
