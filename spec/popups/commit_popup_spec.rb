@@ -64,6 +64,47 @@ RSpec.describe "Commit Popup", :git, :nvim, :popup do
       end
     end
 
+    describe "Comment character" do
+      before do
+        File.write("example.txt", "hello, world")
+        git.add("example.txt")
+      end
+
+      def commit_message
+        nvim.keys("c")
+        await { expect(nvim.lua("return vim.fn.mode()")).to eq("i") }
+        nvim.keys("subject<esc><c-c><c-c>")
+        await_commit
+        last_message
+      end
+
+      def await_commit
+        await { expect(last_message).to start_with("subject") }
+        nvim.refresh # Neogit must be done with the repository before it is deleted
+      end
+
+      def last_message
+        git.log(1).execute.first.message
+      end
+
+      it "keeps the help out of the message with core.commentChar=auto" do
+        git.config_set("core.commentChar", "auto")
+        expect(commit_message).to eq("subject")
+      end
+
+      it "keeps the help out of the message when auto picks another character" do
+        git.config_set("core.commentChar", "auto")
+        File.write("template", "\n#1 is fixed\nthanks")
+        git.config_set("commit.template", "template")
+        expect(commit_message).to eq("subject\n#1 is fixed\nthanks")
+      end
+
+      it "keeps the help out of the message with core.commentString" do
+        git.config_set("core.commentString", "//")
+        expect(commit_message).to eq("subject")
+      end
+    end
+
     describe "Extend" do
       before do
         File.write("example.txt", "hello, world")

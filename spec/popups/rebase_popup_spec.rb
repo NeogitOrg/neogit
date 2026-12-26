@@ -51,5 +51,36 @@ RSpec.describe "Rebase Popup", :git, :nvim, :popup do
         expect(git.revparse("HEAD^")).to eq(git.revparse("base-branch"))
       end
     end
+
+    describe "Interactive rebase with core.commentChar=auto" do
+      before do
+        git.config_set("core.commentChar", "auto")
+        %w[one two].each do |name|
+          File.write(name, name)
+          git.add(name)
+          git.commit("add #{name}")
+        end
+        nvim.refresh
+      end
+
+      it "writes a todo list that git accepts" do
+        nvim.keys("i")
+        nvim.keys("/add one<cr>")
+        nvim.keys("<cr>")
+        await { expect(nvim.filetype).to eq("gitrebase") }
+        await do
+          expect(nvim.lua("return vim.api.nvim_buf_get_lines(0, 0, -1, false)")).to include("# Commands:")
+        end
+
+        nvim.keys("ggd") # drop the first commit
+        nvim.keys("<c-c><c-c>")
+        await do
+          messages = git.log.execute.map(&:message)
+          expect(messages).to include("add two")
+          expect(messages).not_to include("add one")
+        end
+        await { expect(File.exist?(".git/rebase-merge")).to be false }
+      end
+    end
   end
 end

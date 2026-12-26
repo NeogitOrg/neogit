@@ -112,7 +112,7 @@ function M:open(kind)
         return pad(mapping[name] and mapping[name][1] or "<NOP>", padding)
       end
 
-      local comment_char = git.config.get("core.commentChar"):read() or "#"
+      local comment_char = git.config.comment_prefix(buffer:get_lines(0, -1))
       logger.debug("[EDITOR] Using comment character '" .. comment_char .. "'")
 
       -- stylua: ignore
@@ -133,7 +133,7 @@ function M:open(kind)
         end
       end)
 
-      local line = vim.fn.search(string.format("^%s$", comment_char)) - 1
+      local line = vim.fn.search([[\V\^]] .. vim.fn.escape(comment_char, "\\") .. [[\$]]) - 1
       buffer:set_lines(line, line, false, help_lines)
       buffer:write()
       buffer:move_cursor(1)
