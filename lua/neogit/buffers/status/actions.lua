@@ -161,6 +161,11 @@ M.v_discard = function(self)
   return a.void(function()
     local selection = self.buffer.ui:get_selection()
 
+    if #selection.sections > 1 then
+      notification.warn("Cannot discard changes across multiple sections.")
+      return
+    end
+
     local discard_message = "Discard selection?"
     local hunk_count = 0
     local file_count = 0
