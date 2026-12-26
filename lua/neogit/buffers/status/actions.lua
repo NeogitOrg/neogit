@@ -119,6 +119,73 @@ local function cleanup_items(items)
   end
 end
 
+-- Check the link itself, even when it points to a directory or a missing file.
+---@return boolean|nil exists nil if the path cannot be safely inspected or moved
+local function rename_path_exists(path, name)
+  local stat, _, code = vim.uv.fs_lstat(path)
+  if stat then
+    if stat.type == "directory" then
+      notification.warn("Cannot undo rename (path is a directory): " .. name)
+      return nil
+    end
+    return true
+  elseif code == "ENOENT" then
+    return false
+  end
+
+  notification.warn(("Cannot undo rename (filesystem error %s): %s"):format(code, name))
+  return nil
+end
+
+-- Check the whole selection before resetting any paths. A later refusal
+-- must not leave earlier files partially discarded.
+---@param items StatusItem[]
+---@return boolean
+local function can_undo_renames(items)
+  for _, item in ipairs(items) do
+    if item.mode == "R" then
+      local original = rename_path_exists(absolute_path(item.original_name), item.original_name)
+      if original then
+        notification.warn("Cannot undo rename (original path already exists): " .. item.original_name)
+        return false
+      end
+      if original == nil or rename_path_exists(item.absolute_path, item.name) == nil then
+        return false
+      end
+    end
+  end
+  return true
+end
+
+---@param item StatusItem
+---@return boolean
+local function undo_rename(item)
+  local original = item.original_name
+  local exists = rename_path_exists(item.absolute_path, item.name)
+  if exists == nil then
+    return false
+  elseif exists then
+    -- Moving the file back keeps staged and unstaged edits separate.
+    fn.mkdir(vim.fs.dirname(absolute_path(original)), "p")
+    return git.cli.mv.files(item.name, original).call({ await = true }):success()
+  end
+
+  -- A missing destination is an unstaged deletion. Move only the index
+  -- entry, keeping its staged blob and mode instead of restoring HEAD.
+  local entry = git.cli["ls-files"].args("--stage").files(item.name).call { hidden = true }
+  local mode, oid = (entry.stdout[1] or ""):match("^(%d+) (%x+) 0\t")
+  if not entry:success() or not mode then
+    notification.warn("Cannot undo rename (missing index entry): " .. item.name)
+    return false
+  end
+
+  return git.cli["update-index"].add
+    .args("--cacheinfo", table.concat({ mode, oid, original }, ","), "--force-remove")
+    .files(item.name)
+    .call({ await = true })
+    :success()
+end
+
 ---@param self StatusBuffer
 ---@param item StatusItem
 ---@return integer[]|nil
@@ -231,7 +298,7 @@ M.v_discard = function(self)
       end
     end
 
-    if input.get_permission(discard_message) then
+    if input.get_permission(discard_message) and can_undo_renames(staged_files_modified) then
       if #patches > 0 then
         for _, patch in ipairs(patches) do
           patch()
@@ -260,6 +327,11 @@ M.v_discard = function(self)
         for _, item in ipairs(staged_files_modified) do
           if item.mode == "M" then
             table.insert(modified, item)
+          elseif item.mode == "R" then
+            if not undo_rename(item) then
+              self:dispatch_refresh({}, "v_discard")
+              return
+            end
           else
             table.insert(others, item.escaped_path)
           end
@@ -925,7 +997,11 @@ M.n_discard = function(self)
           end
           refresh = { update_diffs = { "unstaged:" .. selection.item.name } }
         else
-          message = ("Discard %q?"):format(selection.item.name)
+          if selection.item.mode == "R" then
+            message = ("Undo rename %s -> %s?"):format(selection.item.original_name, selection.item.name)
+          else
+            message = ("Discard %q?"):format(selection.item.name)
+          end
           action = function()
             if selection.item.mode == "N" then
               git.index.reset { selection.item.escaped_path }
@@ -933,9 +1009,9 @@ M.n_discard = function(self)
             elseif selection.item.mode == "M" then
               git.index.discard_staged { selection.item }
             elseif selection.item.mode == "R" then
-              git.index.reset_HEAD(selection.item.name, selection.item.original_name)
-              git.index.checkout { selection.item.original_name }
-              cleanup_items { selection.item }
+              if can_undo_renames { selection.item } then
+                undo_rename(selection.item)
+              end
             elseif selection.item.mode == "D" then
               git.index.reset_HEAD(selection.item.escaped_path)
               git.index.checkout { selection.item.escaped_path }
@@ -1033,6 +1109,10 @@ M.n_discard = function(self)
             end
           end
 
+          if not can_undo_renames(staged_files_renamed) then
+            return
+          end
+
           if #new_files > 0 then
             git.index.reset(util.map(new_files, function(item)
               return item.escaped_path
@@ -1044,11 +1124,9 @@ M.n_discard = function(self)
             git.index.discard_staged(staged_files_modified)
           end
 
-          if #staged_files_renamed > 0 then
-            for _, item in ipairs(staged_files_renamed) do
-              git.index.reset_HEAD(item.name, item.original_name)
-              git.index.checkout { item.original_name }
-              fn.delete(item.escaped_path)
+          for _, item in ipairs(staged_files_renamed) do
+            if not undo_rename(item) then
+              return
             end
           end
 
