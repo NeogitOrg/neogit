@@ -169,12 +169,13 @@ end
 
 ---@param self CommitViewBuffer
 ---@param location LocationInHunk
----@return string|nil, integer[]
-local function location_to_commit_cursor(self, location)
+---@param hunk Hunk
+---@return string|nil, integer[], string
+local function location_to_commit_cursor(self, location, hunk)
   if string.sub(location.line, 1, 1) == "-" then
-    return git.log.parent(self.commit_info.oid), { location.old, 0 }
+    return git.log.parent(self.commit_info.oid), { location.old, 0 }, hunk.original_file or hunk.file
   else
-    return self.commit_info.oid, { location.new, 0 }
+    return self.commit_info.oid, { location.new, 0 }, hunk.file
   end
 end
 
@@ -185,8 +186,7 @@ end
 local function diff_visit_file(self, component, worktree)
   local hunk_component = component.parent.parent
   local hunk = hunk_component.options.hunk
-  local path = vim.trim(hunk.file)
-  if path == "" then
+  if hunk.file == "" then
     notification.warn("Unable to determine file path for diff line")
     return
   end
@@ -201,9 +201,9 @@ local function diff_visit_file(self, component, worktree)
 
   if worktree then
     local cursor = { location.new, 0 }
-    jump.goto_file_at(path, cursor)
+    jump.goto_file_at(hunk.file, cursor)
   else
-    local target_commit, cursor = location_to_commit_cursor(self, location)
+    local target_commit, cursor, path = location_to_commit_cursor(self, location, hunk)
     if not target_commit then
       notification.warn("Unable to retrieve parent commit")
       return nil, cursor
