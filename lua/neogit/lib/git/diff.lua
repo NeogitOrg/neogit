@@ -27,6 +27,7 @@ local sha256 = vim.fn.sha256
 ---
 ---@class Hunk
 ---@field file string
+---@field original_file? string Path before a rename
 ---@field index_from number
 ---@field index_len number
 ---@field disk_from number
@@ -108,12 +109,13 @@ end
 
 ---@param header string[]
 ---@param kind string
----@return string
+---@return string path
+---@return string? original_path
 local function build_file(header, kind)
   if kind == "modified" then
     return header[3]:match("%-%-%- ./(.*)")
   elseif kind == "renamed" then
-    return ("%s -> %s"):format(header[3]:match("rename from (.*)"), header[4]:match("rename to (.*)"))
+    return header[4]:match("rename to (.*)"), header[3]:match("rename from (.*)")
   elseif kind == "new file" then
     return header[5]:match("%+%+%+ b/(.*)")
   elseif kind == "deleted file" then
@@ -275,21 +277,19 @@ local function parse_diff(raw_diff, raw_stats)
   local pager_contents = build_pager_contents(header, lines, hunks)
   local file_header = strip_mode_change(header)
   local kind, info = build_kind(file_header)
-  local file = build_file(file_header, kind)
+  local file, original_file = build_file(file_header, kind)
   local stats = parse_diff_stats(raw_stats or {})
 
-  -- For renames `file` is "old -> new", which isn't a path. Hunks belong to the new one.
-  local hunk_file = kind == "renamed" and file_header[4]:match("rename to (.*)") or file
-
   util.map(hunks, function(hunk)
-    hunk.file = hunk_file
+    hunk.file = file
+    hunk.original_file = original_file
     return hunk
   end)
 
   return { ---@type Diff
     kind = kind,
     lines = lines,
-    file = file,
+    file = original_file and ("%s -> %s"):format(original_file, file) or file,
     info = info,
     stats = stats,
     hunks = hunks,
