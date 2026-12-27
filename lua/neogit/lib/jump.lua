@@ -40,8 +40,8 @@ function M.translate_hunk_location(hunk, offset)
   end
 
   return {
-    old = M.adjust_row(hunk.disk_from, offset, hunk.lines, "+"),
-    new = M.adjust_row(hunk.index_from, offset, hunk.lines, "-"),
+    old = M.adjust_row(hunk.index_from, offset, hunk.lines, "+"),
+    new = M.adjust_row(hunk.disk_from, offset, hunk.lines, "-"),
     line = hunk.lines[offset] or "",
   }
 end
