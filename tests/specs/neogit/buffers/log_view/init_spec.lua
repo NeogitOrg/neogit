@@ -99,6 +99,40 @@ describe("log view", function()
     log_view.fetch_func = fetch_func
   end
 
+  it("highlights the active folded commit through the author and time columns", function()
+    prepare_repo()
+    require("neogit").setup { remember_settings = false, log_date_format = "%H:%M" }
+    open_log { "--max-count=3" }
+    log_lines("master 3")
+    local win = vim.api.nvim_get_current_win()
+    local line = vim.fn.search("master 3$", "w")
+    assert.are.equal(line, vim.fn.foldclosed(line))
+
+    local function attributes()
+      vim.fn.winrestview { topline = 1 }
+      vim.cmd("redraw!")
+      local start = vim.fn.screenpos(win, line, 1)
+      local right = vim.fn.win_screenpos(win)[2] + vim.api.nvim_win_get_width(win) - 1
+      local text, attrs = {}, {}
+      for col = start.col, right do
+        table.insert(text, vim.fn.screenstring(start.row, col))
+        attrs[col] = vim.fn.screenattr(start.row, col)
+      end
+      assert.matches("master 3%s+Neogit Test%s+%d%d:%d%d", table.concat(text))
+      return attrs
+    end
+
+    local before = attributes()
+    local head = vim.trim(git("rev-parse", "HEAD"))
+    require("neogit.buffers.commit_view").new(head):open("split")
+    vim.api.nvim_set_current_win(win)
+    local after = attributes()
+    for col, attr in pairs(before) do
+      assert.is_not_nil(after[col])
+      assert.are_not.equal(attr, after[col], "screen column " .. col)
+    end
+  end)
+
   for _, graph_style in ipairs { "ascii", "unicode", "kitty" } do
     it("shows more history as one log with the " .. graph_style .. " graph", function()
       prepare_repo()
