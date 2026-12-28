@@ -959,7 +959,7 @@ function Buffer.create(config)
 
   if config.active_item_highlight then
     logger.debug("[BUFFER:" .. buffer.handle .. "] Setting up active item decorations")
-    buffer:create_namespace("ActiveItem")
+    local active_ns = buffer:create_namespace("ActiveItem")
     buffer:set_decorations("ActiveItem", {
       on_start = function()
         return buffer:exists() and buffer:is_valid()
@@ -974,10 +974,12 @@ function Buffer.create(config)
         local active_oid = require("neogit.buffers.commit_view").current_oid()
         local item = buffer.ui:find_component_by_oid(active_oid)
         if item and item.first and item.last then
+          -- A range highlight stops at the end of folded text, before the
+          -- right-aligned author and date. Highlight the whole screen line.
           for line = item.first, item.last do
-            buffer:add_line_highlight(line - 1, "NeogitActiveItem", {
+            buffer:set_extmark(active_ns, line - 1, 0, {
+              line_hl_group = "NeogitActiveItem",
               priority = 200,
-              namespace = "ActiveItem",
             })
           end
         end
