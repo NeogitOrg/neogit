@@ -383,13 +383,14 @@ function Finder:find(on_select)
   elseif config.check_integration("fzf_lua") then
     local fzf_lua = require("fzf-lua")
     local actions, on_close = fzf_actions(on_select, self.opts.allow_multi, self.opts.refocus_status)
+    local height = self.opts.layout_config.height
+
     fzf_lua.fzf_exec(self.entries, {
       prompt = string.format("%s> ", self.opts.prompt_prefix),
       fzf_opts = fzf_opts(self.opts),
       winopts = {
-        height = self.opts.layout_config.height,
-        border = self.opts.border,
-        preview = { border = self.opts.border },
+        -- fzf-lua includes borders in the window height so reserve two rows for absolute sizes
+        height = height > 1 and height + 2 or height,
         -- fzf-lua invokes `winopts.on_close` from `FzfWin:close()` before the
         -- selected action is dispatched, so defer the abort completion to the
         -- next event loop tick; the `completed` guard turns the resulting
