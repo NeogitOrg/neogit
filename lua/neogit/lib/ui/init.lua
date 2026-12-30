@@ -778,11 +778,6 @@ Ui.text = Component.new(function(value, options, ...)
     tag = "text",
     value = value or "",
     options = type(options) == "table" and options or nil,
-    __index = {
-      render = function(self)
-        return self.value
-      end,
-    },
   }
 end)
 

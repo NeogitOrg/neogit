@@ -52,6 +52,7 @@ local default_component_options = {
 ---@field last integer|nil  last line component appears rendered in buffer
 ---@operator call: Component
 local Component = {}
+local component_mt = { __index = Component }
 
 ---@return integer, integer
 function Component:row_range_abs()
@@ -169,7 +170,7 @@ function Component.new(f)
       local options = vim.tbl_extend("force", default_component_options, tbl, this.options or {})
       this.options = options
 
-      setmetatable(this, { __index = Component })
+      setmetatable(this, component_mt)
 
       return this
     end,
