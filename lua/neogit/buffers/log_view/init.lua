@@ -11,21 +11,23 @@ local git = require("neogit.lib.git")
 
 ---@class LogViewBuffer
 ---@field commits CommitLogEntry[]
+---@field limit number
+---@field has_more boolean
 ---@field remotes string[]
 ---@field internal_args table
 ---@field files string[]
 ---@field buffer Buffer
 ---@field header string
----@field fetch_func fun(shown: number): CommitLogEntry[] lists the log with more commits than the `shown` ones
+---@field fetch_func fun(limit: number): CommitLogEntry[]
 ---@field refresh_lock Semaphore
 local M = {}
 M.__index = M
 
 ---Opens a popup for selecting a commit
 ---@param commits CommitLogEntry[]|nil
----@param internal_args table|nil
+---@param internal_args table
 ---@param files string[]|nil list of files to filter by
----@param fetch_func fun(shown: number): CommitLogEntry[]
+---@param fetch_func fun(limit: number): CommitLogEntry[]
 ---@param header string
 ---@param remotes string[]
 ---@return LogViewBuffer
@@ -33,6 +35,7 @@ function M.new(commits, internal_args, files, fetch_func, header, remotes)
   local instance = {
     files = files,
     commits = commits,
+    limit = internal_args.page_size,
     remotes = remotes,
     internal_args = internal_args,
     fetch_func = fetch_func,
@@ -52,6 +55,11 @@ function M:commit_count()
       return 1
     end
   end)
+end
+
+function M:render()
+  self.has_more = self.limit > 0 and self:commit_count() == self.limit
+  return ui.View(self.commits, self.remotes, self.internal_args, self.has_more)
 end
 
 function M:close()
@@ -280,8 +288,11 @@ function M:open()
         ["+"] = a.void(function()
           local permit = self.refresh_lock:acquire()
 
-          self.commits = self.fetch_func(self:commit_count())
-          self.buffer.ui:render(unpack(ui.View(self.commits, self.remotes, self.internal_args)))
+          if self.has_more then
+            self.limit = self.limit + self.internal_args.page_size
+            self.commits = self.fetch_func(self.limit)
+            self.buffer.ui:render(unpack(self:render()))
+          end
 
           permit:forget()
         end),
@@ -321,7 +332,7 @@ function M:open()
       },
     },
     render = function()
-      return ui.View(self.commits, self.remotes, self.internal_args)
+      return self:render()
     end,
     after = function(buffer)
       -- First line is empty, so move cursor to second line.
