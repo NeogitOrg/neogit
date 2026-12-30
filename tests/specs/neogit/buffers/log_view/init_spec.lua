@@ -35,7 +35,7 @@ describe("log view", function()
 
   local function commit_file(filename, message)
     vim.fn.writefile({ message }, filename)
-    git("add", filename)
+    git("add", "--", filename)
     git("commit", "-m", message)
   end
 
@@ -73,6 +73,7 @@ describe("log view", function()
   end
 
   local function open_log(args)
+    require("neogit.lib.git.repository").instance(vim.fn.getcwd())
     require("neogit").action("log", "log_current", args)()
   end
 
@@ -104,12 +105,14 @@ describe("log view", function()
       prepare_repo()
       require("neogit").setup { remember_settings = false, graph_style = graph_style }
 
-      open_log { "--max-count=7", "--graph" }
+      open_log { "--max-count=8", "--graph" }
       local whole_log = log_lines("base")
+      assert.are_not.equal("Type + to show more history", whole_log[#whole_log])
       close_log()
 
       open_log { "--max-count=3", "--graph" }
       local first_page = log_lines("master 3")
+      assert.are.equal("Type + to show more history", first_page[#first_page])
       assert.is_nil(table.concat(first_page, "\n"):find("base", 1, true))
 
       show_more_history()
@@ -119,6 +122,48 @@ describe("log view", function()
     end)
   end
 
+  it("stops fetching once a full page is confirmed to be the last", function()
+    prepare_repo()
+    require("neogit").setup { remember_settings = false }
+
+    open_log { "--max-count=7" }
+    local lines = log_lines("base")
+    assert.are.equal("Type + to show more history", table.remove(lines))
+    show_more_history()
+    assert.are.same(lines, log_lines("base"))
+
+    local view = require("neogit.buffers.log_view").instance
+    local fetched = false
+    view.fetch_func = function()
+      fetched = true
+    end
+    vim.api.nvim_feedkeys("+", "x", false)
+    assert.is_false(fetched)
+  end)
+
+  it("does not treat a filename as the page size", function()
+    prepare_repo()
+    commit_file("--max-count=1", "only change")
+    require("neogit").setup { remember_settings = false }
+
+    open_log { "--", "--max-count=1" }
+    local lines = log_lines("only change")
+    assert.are_not.equal("Type + to show more history", lines[#lines])
+  end)
+
+  it("keeps an option-like filename when loading more history", function()
+    prepare_repo()
+    commit_file("--max-count=1", "only change")
+    commit_file("a.txt", "unrelated")
+    require("neogit").setup { remember_settings = false }
+
+    open_log { "--max-count=1", "--", "--max-count=1" }
+    local lines = log_lines("only change")
+    assert.are.equal("Type + to show more history", table.remove(lines))
+    show_more_history()
+    assert.are.same(lines, log_lines("only change"))
+  end)
+
   it("does not repeat the log of a file when asked for more history", function()
     prepare_repo()
     require("neogit").setup { remember_settings = false }
@@ -126,9 +171,9 @@ describe("log view", function()
     vim.cmd.edit("b.txt")
     vim.cmd("NeogitLogCurrent")
     local lines = log_lines("side 1")
+    assert.are_not.equal("Type + to show more history", lines[#lines])
 
-    show_more_history()
-
+    vim.api.nvim_feedkeys("+", "x", false)
     assert.are.same(lines, log_lines("side 1"))
   end)
 end)
