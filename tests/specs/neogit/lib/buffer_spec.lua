@@ -37,6 +37,33 @@ describe("buffer decorations", function()
     end
   end)
 
+  it("allows decorated buffers to be collected after they are wiped", function()
+    local refs = setmetatable({}, { __mode = "v" })
+    buffer = Buffer.create {
+      name = "NeogitDecorationLifetimeTest",
+      kind = "split",
+      active_item_highlight = true,
+      context_highlight = true,
+      foldmarkers = true,
+    }
+    buffer:create_namespace("CustomProvider")
+    do
+      local owner = buffer
+      buffer:set_decorations("CustomProvider", {
+        on_start = function()
+          return owner:is_valid()
+        end,
+      })
+    end
+
+    refs[1] = buffer
+    vim.api.nvim_buf_delete(buffer.handle, { force = true })
+    buffer = nil
+
+    collectgarbage("collect")
+    assert.is_true(refs[1] == nil)
+  end)
+
   it("does not accumulate active item highlights while unfocused", function()
     local active_item = { oid = require("neogit.buffers.commit_view").current_oid() }
     buffer = Buffer.create {
