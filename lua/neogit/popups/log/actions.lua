@@ -15,6 +15,9 @@ local DEFAULT_MAX_COUNT = 256
 ---@return number|nil
 local function max_count_of(args)
   for _, arg in ipairs(args) do
+    if arg == "--" then
+      break
+    end
     local count = tonumber(arg:match("^%-%-max%-count=(%d+)$"))
     if count then
       return count
@@ -28,19 +31,18 @@ end
 ---@param max_count number
 ---@return string[]
 local function with_max_count(args, max_count)
-  local result = util.filter(args, function(arg)
-    return not arg:match("^%-%-max%-count=")
-  end)
-
-  local position = #result + 1
-  for i, arg in ipairs(result) do
-    if arg == "--" then
-      position = i
-      break
+  local result = {}
+  local position
+  for _, arg in ipairs(args) do
+    if arg == "--" and not position then
+      position = #result + 1
+    end
+    if position or not arg:match("^%-%-max%-count=") then
+      table.insert(result, arg)
     end
   end
 
-  table.insert(result, position, ("--max-count=%d"):format(max_count))
+  table.insert(result, position or #result + 1, ("--max-count=%d"):format(max_count))
   return result
 end
 
@@ -64,22 +66,27 @@ local function commits(popup, flags, max_count)
   )
 end
 
+local function log_options(popup)
+  local opts = popup:get_internal_arguments()
+  opts.page_size = max_count_of(popup:get_arguments()) or DEFAULT_MAX_COUNT
+  return opts
+end
+
 --- Lists the log again with one more page of commits. The commits already shown are read again rather than
 --- skipped, so that the graph is built for the whole list and no commit is listed twice.
 ---@param popup table
 ---@param flags table
----@return fun(shown: number): CommitLogEntry[]
+---@return fun(limit: number): CommitLogEntry[]
 local function fetch_more_commits(popup, flags)
-  return function(shown)
-    local page = max_count_of(util.merge(popup:get_arguments(), flags)) or DEFAULT_MAX_COUNT
-    return commits(popup, flags, shown + page)
+  return function(limit)
+    return commits(popup, flags, limit)
   end
 end
 
 function M.log_current(popup)
   LogViewBuffer.new(
     commits(popup, {}),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, {}),
     "Commits in " .. (git.branch.current() or ("(detached) " .. git.log.message("HEAD"))),
@@ -91,7 +98,7 @@ function M.log_related(popup)
   local flags = git.branch.related()
   LogViewBuffer.new(
     commits(popup, flags),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, flags),
     "Commits in " .. table.concat(flags, ", "),
@@ -103,7 +110,7 @@ function M.log_head(popup)
   local flags = { "HEAD" }
   LogViewBuffer.new(
     commits(popup, flags),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, flags),
     "Commits in HEAD",
@@ -115,7 +122,7 @@ function M.log_local_branches(popup)
   local flags = { git.branch.is_detached() and "" or "HEAD", "--branches" }
   LogViewBuffer.new(
     commits(popup, flags),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, flags),
     "Commits in --branches",
@@ -130,7 +137,7 @@ function M.log_other(popup)
     local flags = { branch }
     LogViewBuffer.new(
       commits(popup, flags),
-      popup:get_internal_arguments(),
+      log_options(popup),
       popup.state.env.files,
       fetch_more_commits(popup, flags),
       "Commits in " .. branch,
@@ -143,7 +150,7 @@ function M.log_all_branches(popup)
   local flags = { git.branch.is_detached() and "" or "HEAD", "--branches", "--remotes" }
   LogViewBuffer.new(
     commits(popup, flags),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, flags),
     "Commits in --branches --remotes",
@@ -155,7 +162,7 @@ function M.log_all_references(popup)
   local flags = { git.branch.is_detached() and "" or "HEAD", "--all" }
   LogViewBuffer.new(
     commits(popup, flags),
-    popup:get_internal_arguments(),
+    log_options(popup),
     popup.state.env.files,
     fetch_more_commits(popup, flags),
     "Commits in --all",

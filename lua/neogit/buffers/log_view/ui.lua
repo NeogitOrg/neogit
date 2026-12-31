@@ -13,8 +13,9 @@ local M = {}
 ---@param commits CommitLogEntry[]
 ---@param remotes string[]
 ---@param args table
+---@param has_more? boolean
 ---@return table
-function M.View(commits, remotes, args)
+function M.View(commits, remotes, args, has_more)
   args.details = true
 
   local graph_padding = 0
@@ -34,6 +35,10 @@ function M.View(commits, remotes, args)
   end)
 
   table.insert(graph, 1, col { row { text("") } })
+
+  if not has_more then
+    return graph
+  end
 
   table.insert(
     graph,
