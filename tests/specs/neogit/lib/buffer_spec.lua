@@ -206,3 +206,60 @@ describe("buffer filetype and window options", function()
     eq(false, status_buf:get_window_option("wrap"))
   end)
 end)
+
+describe("closing a tab buffer", function()
+  local opener, next_tab, buffer
+
+  before_each(function()
+    vim.cmd("silent! tabonly!")
+    opener = vim.api.nvim_get_current_tabpage()
+    vim.cmd.tabnew()
+    next_tab = vim.api.nvim_get_current_tabpage()
+    vim.api.nvim_set_current_tabpage(opener)
+    buffer = Buffer.create { name = "NeogitTabCloseTest", kind = "tab" }
+  end)
+
+  after_each(function()
+    vim.cmd("silent! tabonly!")
+  end)
+
+  it("returns to the tab it was opened from", function()
+    buffer:close()
+
+    eq(2, #vim.api.nvim_list_tabpages())
+    eq(opener, vim.api.nvim_get_current_tabpage())
+  end)
+
+  it("returns to the tab it was opened from when closed with :quit", function()
+    vim.cmd.quit()
+
+    eq(2, #vim.api.nvim_list_tabpages())
+    eq(opener, vim.api.nvim_get_current_tabpage())
+  end)
+
+  it("returns to the tab it was opened from after visiting another one", function()
+    local tab = vim.api.nvim_get_current_tabpage()
+    vim.api.nvim_set_current_tabpage(next_tab)
+    vim.api.nvim_set_current_tabpage(tab)
+    vim.cmd.split()
+    buffer:close()
+
+    eq(opener, vim.api.nvim_get_current_tabpage())
+  end)
+
+  it("stays on the current tab when closed from another one", function()
+    local number = vim.api.nvim_tabpage_get_number(vim.api.nvim_get_current_tabpage())
+    vim.api.nvim_set_current_tabpage(next_tab)
+    vim.cmd.tabclose(number)
+
+    eq(2, #vim.api.nvim_list_tabpages())
+    eq(next_tab, vim.api.nvim_get_current_tabpage())
+  end)
+
+  it("closes when the tab it was opened from is gone", function()
+    vim.cmd.tabclose(vim.api.nvim_tabpage_get_number(opener))
+    buffer:close()
+
+    eq({ next_tab }, vim.api.nvim_list_tabpages())
+  end)
+end)

@@ -328,6 +328,29 @@ function Buffer:is_visible()
   return buffer_in_window and window_in_tabpage
 end
 
+--- Goes back to `opener` when `tab` is closed while it is the current tabpage. By default nvim goes to the next
+--- tabpage instead. This uses autocommands because `:wq` closes a tabpage without calling `Buffer:close()`.
+---@param tab integer
+---@param opener integer
+local function return_to_tab_on_close(tab, opener)
+  local left_tab = false
+
+  api.nvim_create_autocmd({ "TabLeave", "TabEnter" }, {
+    nested = true,
+    callback = function(args)
+      if args.event == "TabLeave" then
+        left_tab = api.nvim_get_current_tabpage() == tab
+      elseif not api.nvim_tabpage_is_valid(tab) then
+        if left_tab and api.nvim_tabpage_is_valid(opener) then
+          left_tab = false
+          api.nvim_set_current_tabpage(opener)
+        end
+        return true
+      end
+    end,
+  })
+end
+
 ---@return number
 function Buffer:show()
   local windows = fn.win_findbuf(self.handle)
@@ -356,8 +379,10 @@ function Buffer:show()
       api.nvim_set_current_buf(self.handle)
       win = api.nvim_get_current_win()
     elseif self.kind == "tab" then
+      local opener = api.nvim_get_current_tabpage()
       vim.cmd("tab sb " .. self.handle)
       win = api.nvim_get_current_win()
+      return_to_tab_on_close(api.nvim_get_current_tabpage(), opener)
     elseif self.kind == "split" or self.kind == "split_below" then
       win = api.nvim_open_win(self.handle, true, { split = "below" })
     elseif self.kind == "split_above" then
