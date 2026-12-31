@@ -153,6 +153,15 @@ local function drop_stashes(items)
   end
 end
 
+---@param self StatusBuffer
+---@return string|nil Name of the stash under the cursor, e.g. "stash@{0}"
+local function stash_under_cursor(self)
+  local selection = self.buffer.ui:get_selection()
+  if selection.section and selection.section.name == "stashes" and selection.item then
+    return ("stash@{%d}"):format(selection.item.idx)
+  end
+end
+
 local M = {}
 
 ---@param self StatusBuffer
@@ -482,8 +491,7 @@ end
 ---@return fun(): nil
 M.v_stash_popup = function(self)
   return popups.open("stash", function(p)
-    local stash = self.buffer.ui:get_yankable_under_cursor()
-    p { name = stash and stash:match("^stash@{%d+}") }
+    p { name = stash_under_cursor(self) }
   end)
 end
 
@@ -1543,8 +1551,7 @@ end
 ---@return fun(): nil
 M.n_stash_popup = function(self)
   return popups.open("stash", function(p)
-    local stash = self.buffer.ui:get_yankable_under_cursor()
-    p { name = stash and stash:match("^stash@{%d+}") }
+    p { name = stash_under_cursor(self) }
   end)
 end
 
@@ -1586,7 +1593,6 @@ M.n_help_popup = function(self)
     end
 
     local item = self.buffer.ui:get_yankable_under_cursor()
-    local stash = self.buffer.ui:get_yankable_under_cursor()
     local commit = self.buffer.ui:get_commit_under_cursor()
     local commits = { commit }
 
@@ -1603,7 +1609,7 @@ M.n_help_popup = function(self)
       reset = { commit = commit },
       tag = { commit = commit },
       margin = { buffer = self },
-      stash = { name = stash and stash:match("^stash@{%d+}") },
+      stash = { name = stash_under_cursor(self) },
       diff = {
         section = { name = section_name },
         item = { name = item },

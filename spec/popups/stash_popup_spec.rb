@@ -268,4 +268,53 @@ RSpec.describe "Stash Popup", :git, :nvim, :popup do
       expect(File.read("testfile")).to eq("second-stash-content")
     end
   end
+
+  describe "Stash under the cursor" do
+    let(:keymap) { "" } # The popup is opened once the cursor is on a stash
+
+    before do
+      %w[first second].each do |name|
+        File.write("testfile", name)
+        git.stash_push(message: name)
+      end
+
+      nvim.refresh
+      nvim.confirm(true)
+      nvim.keys("/On master: first<cr>")
+    end
+
+    def stash_messages
+      `git stash list --format=%gs`.lines.map { |line| line.split(": ").last.strip }
+    end
+
+    it "applies the stash without asking for one" do
+      nvim.keys("Za")
+      await { expect(File.read("testfile")).to eq("first") }
+      expect(stash_messages).to eq(%w[second first])
+    end
+
+    it "pops the stash without asking for one" do
+      nvim.keys("Zp")
+      await { expect(stash_messages).to eq(%w[second]) }
+      expect(File.read("testfile")).to eq("first")
+    end
+
+    it "drops the stash without asking for one" do
+      nvim.keys("Zd")
+      await { expect(stash_messages).to eq(%w[second]) }
+    end
+
+    it "uses the stash when the popup is opened from the help popup" do
+      nvim.keys("?Zd")
+      await { expect(stash_messages).to eq(%w[second]) }
+    end
+
+    it "asks for a stash when the cursor is on the section heading" do
+      nvim.keys("/^Stashes<cr>Zd")
+      expect(stash_messages).to eq(%w[second first])
+
+      nvim.keys("<cr>") # select first stash
+      await { expect(stash_messages).to eq(%w[first]) }
+    end
+  end
 end
