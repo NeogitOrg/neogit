@@ -189,7 +189,7 @@ function M.discard_staged(items)
       end
       vim.fn.delete(patch)
     else
-      table.insert(unchanged, item.escaped_path)
+      table.insert(unchanged, item.name)
     end
   end
 
