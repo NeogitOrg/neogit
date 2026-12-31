@@ -88,50 +88,55 @@ end
 ---@field rel_date string relative timestamp
 ---@field message string the message associated with each stash.
 
+---@return StashItem[]
+function M.items()
+  return util.map(M.list(), function(line)
+    local idx, message = line:match("stash@{(%d*)}: (.*)")
+
+    idx = tonumber(idx)
+    assert(idx, "index cannot be nil")
+
+    ---@class StashItem
+    local item = {
+      idx = idx,
+      name = line,
+      message = message,
+    }
+
+    -- These calls can be somewhat expensive, so lazy load them
+    setmetatable(item, {
+      __index = function(self, key)
+        if key == "rel_date" then
+          self.rel_date = git.cli.log
+            .max_count(1)
+            .format("%cr")
+            .args(("stash@{%s}"):format(idx))
+            .call({ hidden = true }).stdout[1]
+
+          return self.rel_date
+        elseif key == "date" then
+          self.date = git.cli.log
+            .max_count(1)
+            .format("%cd")
+            .args("--date=format:" .. config.values.log_date_format)
+            .args(("stash@{%s}"):format(idx))
+            .call({ hidden = true }).stdout[1]
+
+          return self.date
+        elseif key == "oid" then
+          self.oid = git.rev_parse.oid("stash@{" .. idx .. "}")
+          return self.oid
+        end
+      end,
+    })
+
+    return item
+  end)
+end
+
 function M.register(meta)
   meta.update_stashes = function(state)
-    state.stashes.items = util.map(M.list(), function(line)
-      local idx, message = line:match("stash@{(%d*)}: (.*)")
-
-      idx = tonumber(idx)
-      assert(idx, "index cannot be nil")
-
-      ---@class StashItem
-      local item = {
-        idx = idx,
-        name = line,
-        message = message,
-      }
-
-      -- These calls can be somewhat expensive, so lazy load them
-      setmetatable(item, {
-        __index = function(self, key)
-          if key == "rel_date" then
-            self.rel_date = git.cli.log
-              .max_count(1)
-              .format("%cr")
-              .args(("stash@{%s}"):format(idx))
-              .call({ hidden = true }).stdout[1]
-
-            return self.rel_date
-          elseif key == "date" then
-            self.date = git.cli.log
-              .max_count(1)
-              .format("%cd")
-              .args("--date=format:" .. config.values.log_date_format)
-              .args(("stash@{%s}"):format(idx))
-              .call({ hidden = true }).stdout[1]
-
-            return self.date
-          elseif key == "oid" then
-            self.oid = git.rev_parse.oid("stash@{" .. idx .. "}")
-            return self.oid
-          end
-        end,
-      })
-
-      return item
-    end)
+    state.stashes.items = M.items()
   end
 end
 

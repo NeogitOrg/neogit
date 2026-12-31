@@ -653,15 +653,19 @@ function Buffer:resize_header()
   api.nvim_win_set_width(self.header_win_handle, fn.winwidth(self.win_handle))
 end
 
----@param text string
----@param scroll boolean
-function Buffer:set_header(text, scroll)
-  -- Create a blank line at the top of the buffer so our floating window doesn't
-  -- hide any content
-  self:set_extmark(self:get_namespace_id("default"), 0, 0, {
+--- Create a blank line at the top of the buffer so our floating window doesn't hide any content
+---@param buffer Buffer
+local function add_header_line(buffer)
+  buffer:set_extmark(buffer:get_namespace_id("default"), 0, 0, {
     virt_lines = { { { "", "NeogitObjectId" } } },
     virt_lines_above = true,
   })
+end
+
+---@param text string
+---@param scroll boolean
+function Buffer:set_header(text, scroll)
+  add_header_line(self)
 
   -- Create a new buffer with the header text
   local buf = api.nvim_create_buf(false, true)
@@ -705,6 +709,24 @@ function Buffer:set_header(text, scroll)
     buffer = self.handle,
     group = self.autocmd_group,
   })
+end
+
+--- Updates the header after the buffer was rendered again, which removes the blank line it covers
+---@param text string
+function Buffer:update_header(text)
+  if not self.header_win_handle or not api.nvim_win_is_valid(self.header_win_handle) then
+    return
+  end
+
+  add_header_line(self)
+  self:win_call(function()
+    if fn.line("w0") == 1 then
+      fn.winrestview { topline = 1, topfill = 1 }
+    end
+  end)
+
+  local buf = api.nvim_win_get_buf(self.header_win_handle)
+  api.nvim_buf_set_lines(buf, 0, -1, false, { (" %s"):format(text) })
 end
 
 ---@class BufferConfig
