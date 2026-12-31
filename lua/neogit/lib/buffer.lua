@@ -15,6 +15,7 @@ local Path = require("neogit.lib.path")
 ---@field win_handle number
 ---@field header_win_handle number?
 ---@field namespaces table
+---@field decoration_providers table<integer, boolean>
 ---@field autocmd_group number
 ---@field ui Ui
 ---@field kind string
@@ -38,6 +39,7 @@ function Buffer:new(handle, win_handle)
     namespaces = {
       default = api.nvim_create_namespace("neogit-buffer-" .. handle),
     },
+    decoration_providers = {},
   }
 
   this.ui = Ui.new(this)
@@ -634,7 +636,8 @@ end
 function Buffer:set_decorations(namespace, opts)
   local ns_id = self:get_namespace_id(namespace)
   if ns_id then
-    return api.nvim_set_decoration_provider(ns_id, opts)
+    api.nvim_set_decoration_provider(ns_id, opts)
+    self.decoration_providers[ns_id] = next(opts) and true or nil
   end
 end
 
@@ -899,6 +902,11 @@ function Buffer.create(config)
   api.nvim_buf_attach(buffer.handle, false, {
     on_detach = function()
       logger.debug("[BUFFER:" .. buffer.handle .. "] Setting up on_detach callback")
+
+      -- Providers outlive their buffers and capture the entire UI through their callbacks.
+      for ns_id in pairs(buffer.decoration_providers) do
+        api.nvim_set_decoration_provider(ns_id, {})
+      end
 
       if config.on_detach then
         logger.debug("[BUFFER:" .. buffer.handle .. "] Running on_detach")
