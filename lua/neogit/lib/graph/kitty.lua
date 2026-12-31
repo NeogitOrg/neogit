@@ -1070,7 +1070,7 @@ local function graph_to_lines(graph, sym)
       offset = offset + width
 
       if cell.commit then
-        local hg = (cell.emphasis and "Bold" or "") .. BRANCH_COLORS[(j % NUM_BRANCH_COLORS + 1)]
+        local hg = BRANCH_COLORS[(j % NUM_BRANCH_COLORS + 1)]
         row_hls[#row_hls + 1] = {
           hg = hg,
           row = row_idx,
@@ -1099,7 +1099,7 @@ local function graph_to_lines(graph, sym)
           }
 
           if rcell.commit and vim.tbl_contains(continuations, rcell.symbol) then
-            local hg = (cell.emphasis and "Bold" or "") .. BRANCH_COLORS[(k % NUM_BRANCH_COLORS + 1)]
+            local hg = BRANCH_COLORS[(k % NUM_BRANCH_COLORS + 1)]
             row_hls[#row_hls + 1] = {
               hg = hg,
               row = row_idx,
