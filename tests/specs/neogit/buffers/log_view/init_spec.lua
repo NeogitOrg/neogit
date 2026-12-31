@@ -131,4 +131,39 @@ describe("log view", function()
 
     assert.are.same(lines, log_lines("side 1"))
   end)
+
+  it("limits the first page of a file's log and loads older commits on demand", function()
+    local repo_dir = util.create_temp_dir("log-view-file-history-limit")
+    vim.cmd.cd(vim.fn.fnameescape(repo_dir))
+    git("init", "--initial-branch", "master")
+
+    local history = {}
+    for i = 1, 257 do
+      local message = ("file change %03d"):format(i)
+      local data = ("data %d\n%s"):format(#message, message)
+      history[i] = table.concat({
+        "commit refs/heads/master",
+        "committer Neogit Test <test@neogit-test.test> 0 +0000",
+        data,
+        "M 100644 inline history.txt",
+        data,
+        "",
+      }, "\n")
+    end
+    local result = vim.system({ "git", "fast-import", "--quiet" }, { stdin = table.concat(history) }):wait()
+    assert.are.same(0, result.code, result.stderr)
+    git("restore", "--source=HEAD", "--staged", "--worktree", "--", "history.txt")
+
+    require("neogit.lib.git.repository").instance(repo_dir)
+    require("neogit").setup { remember_settings = false }
+    vim.cmd.edit("history.txt")
+    vim.cmd("NeogitLogCurrent")
+    local first_page = log_lines("file change 257")
+    assert.are.same(256, require("neogit.buffers.log_view").instance:commit_count())
+    assert.is_nil(table.concat(first_page, "\n"):find("file change 001", 1, true))
+
+    show_more_history()
+    log_lines("file change 001")
+    assert.are.same(257, require("neogit.buffers.log_view").instance:commit_count())
+  end)
 end)

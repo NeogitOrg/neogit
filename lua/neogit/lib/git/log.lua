@@ -236,14 +236,16 @@ end
 ---@param options table
 ---@return table
 local function ensure_max(options)
-  if
-    not vim.tbl_contains(options, function(item)
-      return item:match("%-%-max%-count=%d+")
-    end, { predicate = true })
-  then
-    table.insert(options, "--max-count=256")
+  for i, option in ipairs(options) do
+    if option == "--" then
+      table.insert(options, i, "--max-count=256")
+      return options
+    elseif option:match("^%-%-max%-count=%d+$") then
+      return options
+    end
   end
 
+  table.insert(options, "--max-count=256")
   return options
 end
 
