@@ -28,6 +28,19 @@ function M:close()
   self.buffer = nil
 end
 
+---@return string
+function M:header()
+  return ("Stashes (%d)"):format(#self.stashes)
+end
+
+--- Lists the stashes again. Git renumbers the older stashes when one is dropped, so the names on screen would
+--- otherwise point to different stashes than the ones they are shown with.
+function M:redraw()
+  self.stashes = git.stash.items()
+  self.buffer.ui:render(unpack(ui.View(self.stashes)))
+  self.buffer:update_header(self:header())
+end
+
 --- Creates a buffer populated with output of `git stash list`
 --- and supports related operations.
 function M:open()
@@ -35,7 +48,7 @@ function M:open()
   self.buffer = Buffer.create {
     name = "NeogitStashView",
     filetype = "NeogitStashView",
-    header = "Stashes (" .. #self.stashes .. ")",
+    header = self:header(),
     scroll_header = true,
     kind = config.values.stash.kind,
     context_highlight = true,
@@ -65,6 +78,8 @@ function M:open()
               for _, stash in ipairs(stashes) do
                 git.stash.drop(stash)
               end
+
+              self:redraw()
             end
           end
         end,
@@ -118,6 +133,7 @@ function M:open()
 
             if stash and input.get_permission("Pop stash " .. stash_item.name) then
               git.stash.pop(stash)
+              self:redraw()
             end
           end
         end,
@@ -130,6 +146,7 @@ function M:open()
 
             if stash and input.get_permission("Drop stash " .. stash_item.name) then
               git.stash.drop(stash)
+              self:redraw()
             end
           end
         end,
