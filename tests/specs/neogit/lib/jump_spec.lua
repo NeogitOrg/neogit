@@ -5,8 +5,9 @@ describe("lib.jump.translate_hunk_location", function()
 
   before_each(function()
     hunk = {
-      disk_from = 10,
-      index_from = 20,
+      -- Git hunk header: @@ -10,3 +20,3 @@
+      index_from = 10,
+      disk_from = 20,
       lines = {
         " context",
         "+added",
