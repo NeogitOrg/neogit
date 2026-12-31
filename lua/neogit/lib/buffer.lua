@@ -947,7 +947,7 @@ function Buffer.create(config)
         local stop = math.min(context.position.row_end, fn.line("w$"))
         local disable_hl = vim.b.neogit_disable_hunk_highlight == true
 
-        for line = start, stop do
+        local function highlight(line)
           local is_cursor = line == cursor
           if is_cursor or not disable_hl then
             local line_hl = ("%s%s"):format(
@@ -960,6 +960,18 @@ function Buffer.create(config)
               namespace = "ViewContext",
             })
           end
+        end
+
+        for line = start, stop do
+          highlight(line)
+        end
+
+        -- A hunk is its own context, so the header of the diff around it is outside of the range above
+        local diff = buffer.ui:get_component_under_cursor(function(node)
+          return node.options.diff ~= nil
+        end)
+        if diff and diff ~= context then
+          highlight(diff.position.row_start)
         end
       end,
     })

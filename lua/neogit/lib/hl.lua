@@ -226,6 +226,7 @@ function M.setup(config)
     NeogitCommitViewDescription    = { link = "String" },
     NeogitDiffHeader               = { bg = palette.bg3, fg = palette.blue, bold = palette.bold, ctermfg = 3 },
     NeogitDiffHeaderHighlight      = { bg = palette.bg3, fg = palette.orange, bold = palette.bold, ctermfg = 3 },
+    NeogitDiffHeaderCursor         = { bg = palette.bg3, fg = palette.orange, bold = palette.bold, ctermfg = 3 },
     NeogitCommandText              = { link = "NeogitSubtleText" },
     NeogitCommandTime              = { link = "NeogitSubtleText" },
     NeogitCommandCodeNormal        = { link = "String" },
