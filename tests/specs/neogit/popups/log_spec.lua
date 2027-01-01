@@ -121,4 +121,40 @@ describe("log popup", function()
     assert.is_true(buffer_text:find("base", 1, true) ~= nil)
     assert.is_nil(buffer_text:find("b only", 1, true))
   end)
+
+  it("cycles from the default order through all three explicit orders and back", function()
+    require("neogit").setup { remember_settings = false }
+    local popup = require("neogit.popups.log").create()
+    local function assert_order(label, expected_args)
+      local args = vim.tbl_filter(function(arg)
+        return arg:match("%-order$")
+      end, popup:get_arguments())
+      assert.are.same(expected_args, args)
+
+      local row = vim.fn.search("^-o ", "nw") - 1
+      assert.is_true(row >= 0)
+      local line = vim.api.nvim_buf_get_lines(0, row, row + 1, false)[1]
+      local enabled = {}
+      local marks = vim.api.nvim_buf_get_extmarks(0, -1, { row, 0 }, { row, -1 }, { details = true })
+      for _, mark in ipairs(marks) do
+        local hl = mark[4]
+        if hl.hl_group == "NeogitPopupConfigEnabled" then
+          local text = line:sub(mark[3] + 1, hl.end_col)
+          -- The shared prefix and suffix are highlighted too.
+          if text:match("^%a") then
+            table.insert(enabled, text)
+          end
+        end
+      end
+      assert.are.same({ label }, enabled)
+    end
+
+    assert_order(nil, {})
+    for _, value in ipairs { "topo", "author-date", "date" } do
+      vim.api.nvim_feedkeys("-o", "x", false)
+      assert_order(value, { "--" .. value .. "-order" })
+    end
+    vim.api.nvim_feedkeys("-o", "x", false)
+    assert_order(nil, {})
+  end)
 end)
