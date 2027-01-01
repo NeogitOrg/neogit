@@ -5,7 +5,7 @@ local strdisplaywidth = vim.fn.strdisplaywidth
 ---@class RendererIndex
 ---@field index table
 ---@field items table
----@field oid_index table
+---@field oid_index table<string, table[]>
 local RendererIndex = {}
 RendererIndex.__index = RendererIndex
 
@@ -16,9 +16,9 @@ function RendererIndex:find_by_line(line)
 end
 
 ---@param oid string
----@return Component|nil
+---@return table[]
 function RendererIndex:find_by_oid(oid)
-  return self.oid_index[oid]
+  return self.oid_index[oid] or {}
 end
 
 ---@param node Component
@@ -52,7 +52,9 @@ function RendererIndex:add_item(item, first, last)
   table.insert(self.items[#self.items].items, item)
 
   if item.oid then
-    self.oid_index[item.oid] = item
+    local items = self.oid_index[item.oid] or {}
+    table.insert(items, item)
+    self.oid_index[item.oid] = items
   end
 end
 
