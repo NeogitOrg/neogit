@@ -980,8 +980,7 @@ function Buffer.create(config)
         buffer:clear_namespace("ActiveItem")
 
         local active_oid = require("neogit.buffers.commit_view").current_oid()
-        local item = buffer.ui:find_component_by_oid(active_oid)
-        if item and item.first and item.last then
+        for _, item in ipairs(buffer.ui:find_items_by_oid(active_oid)) do
           for line = item.first, item.last do
             buffer:add_line_highlight(line - 1, "NeogitActiveItem", {
               priority = 200,

@@ -102,8 +102,8 @@ function Ui:_find_component_by_index(line, f)
 end
 
 ---@param oid string
----@return Component|nil
-function Ui:find_component_by_oid(oid)
+---@return table[]
+function Ui:find_items_by_oid(oid)
   return self.node_index:find_by_oid(oid)
 end
 
