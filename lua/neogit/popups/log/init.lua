@@ -47,7 +47,7 @@ function M.create()
     :switch("f", "follow", "Follow renames when showing single-file log")
     :arg_heading("Commit Ordering")
     :switch("r", "reverse", "Reverse order", { incompatible = { "graph", "color" } })
-    :switch("o", "topo", "Order commits by", {
+    :switch("o", "", "Order commits by", {
       cli_suffix = "-order",
       options = {
         { display = "", value = "" },
