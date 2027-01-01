@@ -10,13 +10,15 @@ local M = {}
 ---@field author_name string the name of the author
 ---@field ref_name string the name of the ref
 ---@field ref_subject string the subject of the ref
+---@field verification_flag string?
 
 local function parse(entries)
   local index = -1
 
   return util.filter_map(entries, function(entry)
     index = index + 1
-    local hash, author, name, subject, rel_date, commit_date = unpack(vim.split(entry, "\30"))
+    local hash, author, name, subject, rel_date, commit_date, verification_flag =
+      unpack(vim.split(entry, "\30"))
     local command, message = subject:match([[^(.-): (.*)]])
     if not command then
       command = subject:match([[^(.-):]])
@@ -46,11 +48,14 @@ local function parse(entries)
       rel_date = rel_date,
       commit_date = commit_date,
       type = command,
+      verification_flag = verification_flag,
     }
   end)
 end
 
 function M.list(refname, options)
+  options = vim.list_extend({}, options or {})
+  local signature = git.log.extract_show_signature(options)
   local format = table.concat({
     "%H", -- Full Hash
     "%aN", -- Author Name
@@ -59,6 +64,10 @@ function M.list(refname, options)
     "%cr", -- Commit Date (Relative)
     "%cd", -- Commit Date
   }, "%x1E")
+
+  if signature then
+    format = format .. "%x1E%G?"
+  end
 
   util.remove_item_from_table(options, "--simplify-by-decoration")
   util.remove_item_from_table(options, "--follow")
@@ -70,12 +79,13 @@ function M.list(refname, options)
     date_format = "raw"
   end
 
+  -- log.showSignature can add verification lines even without the popup flag.
   return parse(
     git.cli.reflog.show
       .format(format)
       .date(date_format)
-      .arg_list(options or {})
-      .args(refname, "--")
+      .arg_list(options)
+      .args("--no-show-signature", refname, "--")
       .call({ hidden = true }).stdout
   )
 end

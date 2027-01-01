@@ -1,3 +1,4 @@
+local common = require("neogit.buffers.common")
 local Ui = require("neogit.lib.ui")
 local Component = require("neogit.lib.ui.component")
 local util = require("neogit.lib.util")
@@ -36,7 +37,7 @@ M.Entry = Component.new(function(entry, total)
 
   return col({
     row({
-      text(entry.oid:sub(1, 7), { highlight = "NeogitObjectId" }),
+      text(entry.oid:sub(1, 7), { highlight = common.commit_hash_highlight(entry.verification_flag) }),
       text(" "),
       text(tostring(entry.index), { align_right = #tostring(total) + 1 }),
       text(entry.type, { highlight = highlight_for_type(entry.type), align_right = 16 }),
