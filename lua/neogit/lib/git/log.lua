@@ -260,21 +260,11 @@ local function exceeds_max_default(options)
   return false
 end
 
---- Ensure a max is passed to the list function to prevent accidentally getting thousands of results.
----@param options table
----@return table, boolean
-local function show_signature(options)
-  local show_signature = false
-  if vim.tbl_contains(options, "--show-signature") then
-    -- Do not show signature when count > 256
-    if not exceeds_max_default(options) then
-      show_signature = true
-    end
-
-    util.remove_item_from_table(options, "--show-signature")
-  end
-
-  return options, show_signature
+---Consume the popup flag and request structured signature fields for short logs.
+---@param options string[]
+---@return boolean
+function M.extract_show_signature(options)
+  return util.remove_item_from_table(options, "--show-signature") and not exceeds_max_default(options)
 end
 
 --- When no order is specified, and a graph is built, --topo-order needs to be used to match the default graph ordering.
@@ -367,11 +357,9 @@ end
 M.list = util.memoize(function(options, graph, files, hidden, graph_color)
   files = files or {}
 
-  local signature = false
-
   options = ensure_max(options or {})
   options = determine_order(options, graph)
-  options, signature = show_signature(options)
+  local signature = M.extract_show_signature(options)
   options = set_date_format(options)
 
   -- trim = false keeps blank lines: they separate the paragraphs of a commit body

@@ -156,6 +156,12 @@ local highlight_for_signature = {
   N = "NeogitSignatureNone",
 }
 
+---@param verification_flag string?
+---@return string
+function M.commit_hash_highlight(verification_flag)
+  return highlight_for_signature[verification_flag] or "NeogitObjectId"
+end
+
 ---@param commit CommitLogEntry
 ---@param remotes string[]
 ---@param args table
@@ -272,8 +278,7 @@ M.CommitEntry = Component.new(function(commit, remotes, args)
     row(
       util.merge({
         text(commit.abbreviated_commit, {
-          highlight = commit.verification_flag and highlight_for_signature[commit.verification_flag]
-            or "NeogitObjectId",
+          highlight = M.commit_hash_highlight(commit.verification_flag),
         }),
         text(" "),
       }, graph, { text(" ") }, ref, ref_last, { text(commit.subject) }),
