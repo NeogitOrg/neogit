@@ -130,6 +130,27 @@ function M.is_open()
   return Buffer.is_open(M.instance)
 end
 
+---Move to the adjacent row and preview its commit without leaving the list.
+---@param list Ui
+---@param motion "j"|"k"
+function M.peek(list, motion)
+  vim.cmd("normal! " .. motion)
+  local commit = list:get_commit_under_cursor()
+  if not commit then
+    return
+  end
+
+  if M.is_open() then
+    M.instance:update(commit)
+  else
+    local win = api.nvim_get_current_win()
+    local preview = M.new(commit):open()
+    if preview.buffer.kind:match("split") then
+      api.nvim_set_current_win(win)
+    end
+  end
+end
+
 ---Updates an already open buffer to show a new commit
 ---@param commit_id string commit
 ---@param filter string[]? Filter diffs to filepaths in table
