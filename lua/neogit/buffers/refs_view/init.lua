@@ -246,26 +246,10 @@ function M:open()
           end
         end,
         [status_maps["PeekUp"]] = function()
-          vim.cmd("normal! k")
-          local commit = self.buffer.ui:get_commit_under_cursor()
-          if commit then
-            if CommitViewBuffer.is_open() then
-              CommitViewBuffer.instance:update(commit)
-            else
-              CommitViewBuffer.new(commit):open()
-            end
-          end
+          CommitViewBuffer.peek(self.buffer.ui, "k")
         end,
         [status_maps["PeekDown"]] = function()
-          vim.cmd("normal! j")
-          local commit = self.buffer.ui:get_commit_under_cursor()
-          if commit then
-            if CommitViewBuffer.is_open() then
-              CommitViewBuffer.instance:update(commit)
-            else
-              CommitViewBuffer.new(commit):open()
-            end
-          end
+          CommitViewBuffer.peek(self.buffer.ui, "j")
         end,
         -- ["{"] = function()
         --   pcall(vim.cmd, "normal! zc")
